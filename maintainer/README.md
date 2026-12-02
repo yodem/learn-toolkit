@@ -19,5 +19,24 @@ Exit codes: `0` clean, `1` breaking drift, `2` informational drift, `3` a probe 
 
 Tests: `python3 -m unittest discover -s maintainer/tests`. CI runs them on every PR and push to `main`.
 
+## Lane doctor
+
+`python3 maintainer/check-lanes.py --seat personal|work` finds the learn-toolkit version that
+Claude seat has installed (`personal` = `~/.claude`, `work` = `~/.claude-work`, or any
+`--config-dir DIR`) and tests each of the 8 `/learn` lanes on that copy: Tavily, Exa, exa-agent,
+Firecrawl, web-research, Sefaria, Trove and NotebookLM. Each lane prints `pass`, `fail` or
+`not installed` (the installed version has no such lane). It is stdlib-only, sends only
+keyless requests and never reads or prints a key or token; an auth-required host that answers
+401/405 passes with "auth not tested". web-research needs `web_research_url` in the seat's
+`settings.json` plugin options or the `WEB_RESEARCH_URL` environment variable, otherwise it fails
+with that reason. Calls time out after 8 seconds.
+
+- `--json` prints `{seat, version, lanes}`.
+- `--offline` skips network and CLI calls and reports configuration only.
+
+Exit codes: `0` the script ran (lane failures are data), `2` usage error or unreadable config.
+
+Tests: `python3 -m pytest maintainer/tests/test_check_lanes.py`.
+
 The weekly job that runs this checker and opens a draft PR on drift lives only on the
 maintainer's machine; it is deliberately not in this repository.
