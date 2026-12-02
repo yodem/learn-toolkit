@@ -5,6 +5,8 @@ Install guidance for end users lives in `CLAUDE.md` and `plugins/learn-toolkit/r
 
 ## Checks (run before you call a change done)
 
+- `scripts/verify` runs lint, tests and (no) build; `scripts/verify --fast` skips the build. One final line: `verify: PASS` or `verify: FAIL <stage>`. CI (`.github/workflows/verify.yml`) and the pre-commit hook (`scripts/install-hooks.sh` sets `core.hooksPath`) run it.
+
 - `bash plugins/learn-toolkit/scripts/lint-skill.sh` — 13 static checks on the skill, its references and `.mcp.json`. Required after any change under `plugins/learn-toolkit/`.
 - `python3 -m unittest discover -s maintainer/tests` — maintainer tests. CI (`.github/workflows/ci.yml`) runs them on every PR and push to `main`; the Claude Code Stop hook in `.claude/` runs them when the tree is dirty.
 - `claude plugin validate plugins/learn-toolkit` — manifest, hooks and MCP config.

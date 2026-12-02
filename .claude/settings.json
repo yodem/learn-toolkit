@@ -1,14 +1,40 @@
 {
   "permissions": {
     "deny": [
-      "Read(./.env)", "Read(./**/.env)", "Read(./.env.local)", "Read(./**/.env.local)",
-      "Read(./.env.*.local)", "Read(./.env.production)",
-      "Bash(git push --force *)", "Bash(git push -f *)", "Bash(git push --force-with-lease *)",
-      "Bash(git reset --hard)", "Bash(git reset --hard *)",
-      "Bash(git clean -f *)", "Bash(git clean -fd *)", "Bash(git clean -fdx *)"
+      "Read(./.env)",
+      "Read(./**/.env)",
+      "Read(./.env.local)",
+      "Read(./**/.env.local)",
+      "Read(./.env.*.local)",
+      "Read(./.env.production)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "Bash(git push --force-with-lease *)",
+      "Bash(git reset --hard)",
+      "Bash(git reset --hard *)",
+      "Bash(git clean -f *)",
+      "Bash(git clean -fd *)",
+      "Bash(git clean -fdx *)",
+      "Read(./.env*)",
+      "Read(./secrets/**)",
+      "Bash(git push:*)",
+      "Bash(git push --force:*)",
+      "Bash(rm -rf:*)",
+      "Read(./infra/web-research/.token)",
+      "Read(./infra/web-research/.env)"
     ]
   },
   "hooks": {
-    "Stop": [ { "hooks": [ { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stop-tests.sh", "timeout": 600 } ] } ]
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "git diff --quiet && git diff --cached --quiet && [ -z \"$(git ls-files -o --exclude-standard)\" ] || scripts/verify",
+            "timeout": 600
+          }
+        ]
+      }
+    ]
   }
 }

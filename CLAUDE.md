@@ -1,8 +1,8 @@
+@AGENTS.md
+
 # Setup Instructions for AI Assistants
 
 Working on the repo itself (not installing it)? The rules and checks are in AGENTS.md:
-
-@AGENTS.md
 
 This repository is a **Claude Code plugin**. When a user shares this repo URL, guide them through the plugin install — do NOT manually copy skill files.
 

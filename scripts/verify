@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Repo verify: lint, tests, build. `--fast` runs lint and the quickest tests only (no build).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+FAST=0
+[ "${1:-}" = "--fast" ] && FAST=1
+
+STAGE=setup
+trap 'rc=$?; if [ "$rc" -ne 0 ]; then echo "verify: FAIL $STAGE"; fi' EXIT
+
+need() { command -v "$1" >/dev/null 2>&1 || { echo "verify: missing tool $1" >&2; exit 1; }; }
+
+STAGE=lint
+need bash
+need python3
+bash plugins/learn-toolkit/scripts/lint-skill.sh
+
+STAGE=test
+out=$(python3 -m unittest discover -s maintainer/tests 2>&1) || { printf '%s\n' "$out"; exit 1; }
+printf '%s\n' "$out"
+n=$(printf '%s\n' "$out" | sed -n 's/^Ran \([0-9][0-9]*\) test.*/\1/p' | tail -1)
+if [ -z "$n" ] || [ "$n" -eq 0 ]; then
+  echo "verify: 0 tests collected" >&2
+  exit 1
+fi
+
+STAGE=build
+if [ "$FAST" -eq 1 ]; then
+  echo "verify: fast mode, build skipped"
+else
+  echo "verify: no build step"
+fi
+
+STAGE=done
+echo "verify: PASS"
