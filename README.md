@@ -66,7 +66,7 @@ learn-toolkit/                                  # Repository root — marketplac
 ├── maintainer/                                 # Backend drift checker + tests (not shipped)
 ├── infra/web-research/                         # Optional self-hosted web-research server
 ├── docs/superpowers/                           # Design specs and plans
-└── plugins/learn-toolkit/                      # The installable plugin (v2.5.0)
+└── plugins/learn-toolkit/                      # The installable plugin (v2.5.1)
     ├── .claude-plugin/plugin.json               # Plugin manifest
     ├── .mcp.json                                # MCP servers (tavily, exa, exa-agent, firecrawl, web-research); keys from userConfig
     ├── hooks/                                   # Output/artifact validation hooks
