@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Doctor for /learn research lanes on the learn-toolkit version a Claude seat has installed.
-Prints pass, fail, n/a or not installed per lane (n/a = the config the probe needs is unreadable; counted apart
-from fail), then the installed version per seat against the repo version. Never reads, prints or logs an API key or token.
+Prints pass, fail, n/a or not installed per lane (pass only when a real probe proved the lane; n/a = not proven:
+config unreadable, auth not tested, rate-limited, offline; counted apart from fail), then the installed version per seat against the repo version. Never reads, prints or logs an API key or token.
 Exit: 0 the script ran (lane failures are data), 2 usage error or unreadable config.
 """
 import argparse
@@ -25,7 +25,7 @@ MCP_LANES = {"tavily", "exa", "exa-agent", "firecrawl"}
 # Keyless headers only: the check never sends a key.
 KEYLESS_HEADERS = {"tavily": {"X-Tavily-Access-Mode": "keyless"}}
 SEFARIA_URL = "https://www.sefaria.org/api/index/Genesis"
-RATE_LIMIT = re.compile(r"rate.?limit|too many requests|\b429\b", re.I)
+RATE_LIMIT = re.compile(r"rate.?limit|too many requests|\bHTTP(?:/[\d.]+)?:? 429\b|\bstatus(?: code)?:? 429\b", re.I)
 
 
 class ConfigError(RuntimeError):
@@ -57,13 +57,17 @@ def http(url, method="GET", headers=None, body=None):
         raise OSError(str(exc.reason)) from None
 
 
+def select_entry(data):
+    """The installed_plugins.json entry for the plugin, user scope preferred. Raises KeyError/IndexError/TypeError."""
+    entries = data["plugins"][PLUGIN_KEY]
+    return next((e for e in entries if isinstance(e, dict) and e.get("scope") == "user"), entries[0])
+
+
 def load_seat(seat, config_dir):
     """Return (version, install_path, mcp_servers dict, skill_text, settings dict)."""
     base = pathlib.Path(config_dir).expanduser() if config_dir else pathlib.Path(SEATS[seat]).expanduser()
     try:
-        installed = json.loads((base / "plugins" / "installed_plugins.json").read_text(encoding="utf-8"))
-        entries = installed["plugins"][PLUGIN_KEY]
-        entry = next((e for e in entries if isinstance(e, dict) and e.get("scope") == "user"), entries[0])
+        entry = select_entry(json.loads((base / "plugins" / "installed_plugins.json").read_text(encoding="utf-8")))
         path = pathlib.Path(entry["installPath"])
         version = str(entry.get("version", "unknown"))
         servers = json.loads((path / ".mcp.json").read_text(encoding="utf-8")).get("mcpServers", {})
@@ -93,8 +97,46 @@ def judge_http(status, label):
     if status < 300:
         return "pass", f"{label} answered HTTP {status}"
     if status in (401, 403, 405):
-        return "pass", f"reachable (HTTP {status}); auth not tested"
+        return "n/a", f"reachable (HTTP {status}); auth not tested"
     return "fail", f"{label} returned HTTP {status}"
+
+
+def parse_rpc(text):
+    """First JSON-RPC object in a plain JSON body or a text/event-stream body, else None."""
+    text = (text or "").strip()
+    candidates = [text]
+    candidates += [line[5:].strip() for line in text.splitlines() if line.startswith("data:")]
+    for cand in candidates:
+        try:
+            obj = json.loads(cand)
+        except ValueError:
+            continue
+        if isinstance(obj, dict):
+            return obj
+    return None
+
+
+def judge_rpc(status, label, text, call=False, need_content=False):
+    """judge_http, then a 2xx must carry a JSON-RPC result. Reasons never include the body, only an error code."""
+    state, reason = judge_http(status, label)
+    if state != "pass":
+        return state, reason
+    obj = parse_rpc(text)
+    if obj is None:
+        return "fail", f"{label} answered HTTP {status} without a JSON-RPC body"
+    err = obj.get("error")
+    if err is not None:
+        code = err.get("code") if isinstance(err, dict) else None
+        return "fail", f"{label} returned a JSON-RPC error" + (f" (code {code})" if isinstance(code, int) else "")
+    result = obj.get("result")
+    if not isinstance(result, dict):
+        return "fail", f"{label} answered HTTP {status} without a JSON-RPC result"
+    if call:
+        if result.get("isError") is True:
+            return "fail", f"{label} tool call reported an error"
+        if need_content and not (isinstance(result.get("content"), list) and result["content"]):
+            return "fail", f"{label} tool call returned no content"
+    return "pass", f"{label} answered a JSON-RPC result (HTTP {status})"
 
 
 def test_mcp(lane, server):
@@ -102,10 +144,10 @@ def test_mcp(lane, server):
     if "${" in url or not url:
         return "fail", "url is not a literal in .mcp.json"
     try:
-        status, _ = rpc_initialize(url, lane)
+        status, text = rpc_initialize(url, lane)
     except OSError as exc:
         return "fail", f"{host(url)} unreachable or timed out ({type(exc).__name__})"
-    return judge_http(status, host(url))
+    return judge_rpc(status, host(url), text)
 
 
 def web_research_url(settings):
@@ -136,11 +178,13 @@ def test_web_research(settings):
     parts = urlparse(url)
     if not parts.scheme or not parts.netloc:
         return "fail", "web_research_url is not a valid URL"
+    if parts.username or parts.password or parts.query:
+        return NA_CONFIG, "URL carries credentials; not probed"
     try:
-        status, _ = web_research_probe(url)
+        status, text = web_research_probe(url)
     except OSError as exc:
         return "fail", f"{host(url)} search probe unreachable or timed out ({type(exc).__name__})"
-    return judge_http(status, f"{host(url)} one-query search probe")
+    return judge_rpc(status, f"{host(url)} one-query search probe", text, call=True, need_content=True)
 
 
 def run_cli(cmd):
@@ -159,10 +203,12 @@ def test_trove():
         code, out = run_cli(["trove", "auth", "whoami", "--json"])
     except subprocess.TimeoutExpired:
         return "fail", "trove timed out"
+    except OSError as exc:
+        return "fail", f"trove could not run ({type(exc).__name__})"
     if code == 0:
         return "pass", "trove auth whoami exited 0"
     if RATE_LIMIT.search(out):
-        return "pass", "rate-limited"
+        return "n/a", "rate-limited; not proven"
     return "fail", f"trove auth whoami exited {code}"
 
 
@@ -173,6 +219,8 @@ def test_notebooklm():
         code, out = run_cli(["nlm", "--version"])
     except subprocess.TimeoutExpired:
         return "fail", "nlm timed out"
+    except OSError as exc:
+        return "fail", f"nlm could not run ({type(exc).__name__})"
     if code == 0 and out.strip():
         return "pass", "nlm reports a version"
     return "fail", f"nlm --version exited {code}"
@@ -198,7 +246,7 @@ def check(version, servers, skill, settings, offline=False):
         if not installed:
             state, reason = "not installed", "installed version has no such lane configured"
         elif offline:
-            state, reason = "pass", "configured (offline: not tested)"
+            state, reason = "n/a", "configured, not tested (offline)"
         elif lane in MCP_LANES:
             state, reason = test_mcp(lane, servers[lane])
         elif lane == "web-research":
@@ -217,7 +265,7 @@ def installed_version(config_dir):
     """Installed learn-toolkit version for a seat config dir, or None when unreadable."""
     try:
         data = json.loads((pathlib.Path(config_dir).expanduser() / "plugins" / "installed_plugins.json").read_text(encoding="utf-8"))
-        return str(data["plugins"][PLUGIN_KEY][0].get("version", "unknown"))
+        return str(select_entry(data).get("version", "unknown"))
     except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError):
         return None
 
