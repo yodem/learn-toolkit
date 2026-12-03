@@ -3,6 +3,8 @@ import os
 import pathlib
 import subprocess
 import sys
+import tempfile
+import unittest
 
 MAINT = pathlib.Path(__file__).resolve().parents[1]
 SCRIPT = MAINT / "research_index.py"
@@ -25,26 +27,34 @@ def make_root(tmp_path):
     return tmp_path
 
 
-def test_rows_report_id_or_local_only(tmp_path):
-    lines = ri.build(str(make_root(tmp_path)))
-    assert lines[0] == ri.HEADER
-    rows = [l.split("\t") for l in lines[1:]]
-    assert [r[0] for r in rows] == ["learn-alpha", "learn-beta", "learn-gamma"]
-    assert rows[0][2] == "book123"
-    assert rows[1][2] == "local only"
-    assert rows[2][2] == "local only"
-    assert all(r[1].startswith("2023-11-1") for r in rows)
+class ResearchIndexTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp_path = pathlib.Path(tmp.name)
+
+    def test_rows_report_id_or_local_only(self):
+        lines = ri.build(str(make_root(self.tmp_path)))
+        self.assertEqual(lines[0], ri.HEADER)
+        rows = [l.split("\t") for l in lines[1:]]
+        self.assertEqual([r[0] for r in rows], ["learn-alpha", "learn-beta", "learn-gamma"])
+        self.assertEqual(rows[0][2], "book123")
+        self.assertEqual(rows[1][2], "local only")
+        self.assertEqual(rows[2][2], "local only")
+        self.assertTrue(all(r[1].startswith("2023-11-1") for r in rows))
+
+    def test_cli_writes_index_and_counts_gaps(self):
+        root = make_root(self.tmp_path)
+        r = subprocess.run([sys.executable, str(SCRIPT), str(root)], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("3 folders, 2 local only", r.stdout)
+        text = (root / "INDEX.tsv").read_text().splitlines()
+        self.assertEqual(len(text), 4)
+
+    def test_missing_root_exits_2(self):
+        r = subprocess.run([sys.executable, str(SCRIPT), str(self.tmp_path / "nope")], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2)
 
 
-def test_cli_writes_index_and_counts_gaps(tmp_path):
-    root = make_root(tmp_path)
-    r = subprocess.run([sys.executable, str(SCRIPT), str(root)], capture_output=True, text=True)
-    assert r.returncode == 0
-    assert "3 folders, 2 local only" in r.stdout
-    text = (root / "INDEX.tsv").read_text().splitlines()
-    assert len(text) == 4
-
-
-def test_missing_root_exits_2(tmp_path):
-    r = subprocess.run([sys.executable, str(SCRIPT), str(tmp_path / "nope")], capture_output=True, text=True)
-    assert r.returncode == 2
+if __name__ == "__main__":
+    unittest.main()

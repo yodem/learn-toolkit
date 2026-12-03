@@ -33,7 +33,16 @@ class ConfigError(RuntimeError):
 
 
 def host(url):
-    return urlparse(url).netloc or "host"
+    """Hostname (and port) only: never the userinfo part of the netloc."""
+    parts = urlparse(url)
+    try:
+        port = parts.port
+    except ValueError:
+        port = None
+    name = parts.hostname
+    if not name:
+        return "host"
+    return f"{name}:{port}" if port else name
 
 
 def http(url, method="GET", headers=None, body=None):
@@ -54,7 +63,7 @@ def load_seat(seat, config_dir):
     try:
         installed = json.loads((base / "plugins" / "installed_plugins.json").read_text(encoding="utf-8"))
         entries = installed["plugins"][PLUGIN_KEY]
-        entry = entries[0]
+        entry = next((e for e in entries if isinstance(e, dict) and e.get("scope") == "user"), entries[0])
         path = pathlib.Path(entry["installPath"])
         version = str(entry.get("version", "unknown"))
         servers = json.loads((path / ".mcp.json").read_text(encoding="utf-8")).get("mcpServers", {})
@@ -130,8 +139,8 @@ def test_web_research(settings):
     try:
         status, _ = web_research_probe(url)
     except OSError as exc:
-        return "fail", f"{parts.netloc} search probe unreachable or timed out ({type(exc).__name__})"
-    return judge_http(status, f"{parts.netloc} one-query search probe")
+        return "fail", f"{host(url)} search probe unreachable or timed out ({type(exc).__name__})"
+    return judge_http(status, f"{host(url)} one-query search probe")
 
 
 def run_cli(cmd):
