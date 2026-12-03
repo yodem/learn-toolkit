@@ -119,7 +119,7 @@ Tell the user:
 
 ---
 
-Plugin **learn-toolkit** (v2.5.0) installed. Here's what you have:
+Plugin **learn-toolkit** (v2.5.1) installed. Here's what you have:
 
 | Skill | Command | Ready? |
 |-------|---------|--------|
