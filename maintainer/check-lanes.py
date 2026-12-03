@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Doctor for /learn research lanes on the learn-toolkit version a Claude seat has installed.
-Prints pass, fail or not installed per lane. Never reads, prints or logs an API key or token.
+Prints pass, fail, n/a or not installed per lane (n/a = the config the probe needs is unreadable; counted apart
+from fail), then the installed version per seat against the repo version. Never reads, prints or logs an API key or token.
 Exit: 0 the script ran (lane failures are data), 2 usage error or unreadable config.
 """
 import argparse
@@ -108,18 +109,29 @@ def web_research_url(settings):
     return os.environ.get("WEB_RESEARCH_URL", "")
 
 
+NA_CONFIG = "n/a"
+
+
+def web_research_probe(url):
+    """One real query through the lane's own MCP endpoint (batch_web_search, one trivial query)."""
+    headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
+    body = json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
+        "name": "batch_web_search", "arguments": {"queries": ["learn-toolkit lane probe"]}}}).encode()
+    return http(url, "POST", headers, body)
+
+
 def test_web_research(settings):
     url = web_research_url(settings)
     if not url:
-        return "fail", "web_research_url not readable from settings.json or WEB_RESEARCH_URL (stored outside this script's reach)"
+        return NA_CONFIG, "config not readable: web_research_url is not in the plugin options of settings.json or WEB_RESEARCH_URL; lane not tested"
     parts = urlparse(url)
     if not parts.scheme or not parts.netloc:
         return "fail", "web_research_url is not a valid URL"
     try:
-        status, _ = http(f"{parts.scheme}://{parts.netloc}/healthz")
+        status, _ = web_research_probe(url)
     except OSError as exc:
-        return "fail", f"{parts.netloc} /healthz unreachable or timed out ({type(exc).__name__})"
-    return ("pass", "/healthz answered 200") if status == 200 else ("fail", f"/healthz returned HTTP {status}")
+        return "fail", f"{parts.netloc} search probe unreachable or timed out ({type(exc).__name__})"
+    return judge_http(status, f"{parts.netloc} one-query search probe")
 
 
 def run_cli(cmd):
@@ -192,6 +204,47 @@ def check(version, servers, skill, settings, offline=False):
     return lanes
 
 
+def installed_version(config_dir):
+    """Installed learn-toolkit version for a seat config dir, or None when unreadable."""
+    try:
+        data = json.loads((pathlib.Path(config_dir).expanduser() / "plugins" / "installed_plugins.json").read_text(encoding="utf-8"))
+        return str(data["plugins"][PLUGIN_KEY][0].get("version", "unknown"))
+    except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError):
+        return None
+
+
+def repo_version(plugin_json=None):
+    path = pathlib.Path(plugin_json) if plugin_json else pathlib.Path(__file__).resolve().parents[1] / "plugins" / "learn-toolkit" / ".claude-plugin" / "plugin.json"
+    try:
+        return str(json.loads(path.read_text(encoding="utf-8")).get("version", "unknown"))
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def seat_versions(seat_dirs, repo):
+    """seat_dirs: {seat: config dir}. Returns {'repo': v, 'seats': {seat: {'version': v, 'matches_repo': bool|None}}}."""
+    seats = {}
+    for seat, cdir in sorted(seat_dirs.items()):
+        ver = installed_version(cdir)
+        seats[seat] = {"version": ver, "matches_repo": (ver == repo) if ver and repo else None}
+    return {"repo": repo, "seats": seats}
+
+
+def version_line(info):
+    parts = []
+    for seat, item in info["seats"].items():
+        note = {True: "", False: " (differs from repo)", None: " (unknown)"}[item["matches_repo"]]
+        parts.append(f"{seat} {item['version'] or 'not readable'}{note}")
+    return f"versions: repo {info['repo'] or 'unknown'}; " + "; ".join(parts) + " (update is a separate, asked step)"
+
+
+def counts(lanes):
+    out = {}
+    for item in lanes:
+        out[item["state"]] = out.get(item["state"], 0) + 1
+    return out
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seat", required=True, choices=sorted(SEATS))
@@ -208,12 +261,20 @@ def main(argv=None):
         print(f"error: {exc}", file=sys.stderr)
         return 2
     lanes = check(version, servers, skill, settings, args.offline)
+    seat_dirs = {name: path for name, path in SEATS.items()}
+    if args.config_dir:
+        seat_dirs[args.seat] = args.config_dir
+    versions = seat_versions(seat_dirs, repo_version())
+    tally = counts(lanes)
     if args.json:
-        print(json.dumps({"seat": args.seat, "version": version, "lanes": lanes}, indent=2))
+        print(json.dumps({"seat": args.seat, "version": version, "lanes": lanes, "counts": tally,
+                          "versions": versions}, indent=2))
     else:
         print(f"seat={args.seat} learn-toolkit {version}")
         for item in lanes:
             print(f"{item['lane']:<13} {item['state']:<14} {item['reason']}")
+        print("counts: " + ", ".join(f"{k} {v}" for k, v in sorted(tally.items())))
+        print(version_line(versions))
     return 0
 
 
