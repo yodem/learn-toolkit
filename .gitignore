@@ -11,3 +11,4 @@ skills-lock.json
 __pycache__/
 infra/web-research/data/
 infra/web-research/.token
+.claude/worktrees/
