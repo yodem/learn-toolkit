@@ -933,6 +933,11 @@ if "HAS_WEB_RESEARCH" not in text:
     print("SKILL.md never sets HAS_WEB_RESEARCH")
 if "`HAS_TAVILY`, `HAS_EXA`, `HAS_FIRECRAWL` and `HAS_WEB_RESEARCH` are all false" not in flat:
     print("SKILL.md hard stop must name HAS_TAVILY, HAS_EXA, HAS_FIRECRAWL and HAS_WEB_RESEARCH")
+if "lost its " + "free lane" in flat:
+    print("SKILL.md must name the cause, not say the run lost a lane")
+for label in ("not configured", "token rejected", "unreachable"):
+    if label not in text:
+        print(f"SKILL.md [Web research ✗] note is missing the cause label: {label}")
 PYEOF
 }
 

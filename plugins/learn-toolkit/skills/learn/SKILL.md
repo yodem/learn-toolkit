@@ -119,8 +119,11 @@ Research backends: [Tavily MCP ✓/✗] [Tavily CLI ✓/✗] [Tavily CLI auth �
 
 When `$GEMINI_RUNS` is set, add `(Gemini lane: N runs)` after the Chrome entry.
 
-When `[Web research ✗]` and `/mcp` shows `INVALID_CONFIG`, the URL is blank: that's expected if you don't self-host, so add nothing. Otherwise add: "if you configured it, run `/mcp`; `failed` with `AUTH_HEADER_REJECTED` there means the
-token is wrong; re-enter it with `/plugin configure learn-toolkit@learn-toolkit-marketplace`".
+When `[Web research ✗]`, read the server's failure reason from the session-start status or `/mcp`, and print one cause with its fix, in bold:
+
+- **✗ not configured** (`INVALID_CONFIG`, blank `web_research_url`): normal if you don't self-host, not an outage. To enable it, deploy `infra/web-research` and set `web_research_url` and `web_research_token` with `/plugin configure learn-toolkit@learn-toolkit-marketplace`.
+- **✗ token rejected** (`AUTH_HEADER_REJECTED`, HTTP 401): re-enter `web_research_token` with `/plugin configure learn-toolkit@learn-toolkit-marketplace`.
+- **✗ unreachable** (a connection error such as ENOTFOUND, ECONNREFUSED or a timeout): the server is down or the network to it (for example Tailscale) is off. Check the server, then restart the session.
 
 **The only hard stop in the workflow:** if `HAS_TAVILY`, `HAS_EXA`, `HAS_FIRECRAWL` and `HAS_WEB_RESEARCH` are all false,
 halt before Phase 0.5 (see `references/error-recovery.md` for the exact directive). Show
@@ -129,8 +132,7 @@ after fixing the above." Do not fall back to bare `WebSearch`.
 
 **web-research runs on every run.** It is the free open search (SearXNG) on the user's own
 server, so its `web` role is dispatched whenever `HAS_WEB_RESEARCH` is true and never counts
-toward `$WEB_LANES`. When it is false, print the `[Web research ✗]` note below in bold so the
-user sees that the run lost its free lane, then continue.
+toward `$WEB_LANES`. When it is false, print the `[Web research ✗]` cause and fix above in bold, then continue.
 
 When `HAS_TAVILY` and `HAS_EXA` are both false, the web lanes come from Firecrawl alone (see
 Phase 0.5) plus web-research. A run that then finds nothing at all is stopped by the
