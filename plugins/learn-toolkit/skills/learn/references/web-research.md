@@ -16,8 +16,9 @@ server lives at https://github.com/yodem/learn-toolkit/tree/main/infra/web-resea
   once after all probes finish (an http server can connect late). Never retry per subagent.
 - A blank URL fails only this server (`INVALID_CONFIG`); Tavily and Exa still connect.
 - A wrong token returns 401, which Claude Code shows as `failed` with `AUTH_HEADER_REJECTED`, so the tools
-  never register and Phase 0 cannot tell it from a blank URL. That is why the `✗` note
-  always tells the user to check `/mcp`.
+  never register. Claude Code reports the reason at session start and in `/mcp`
+  (`INVALID_CONFIG`, `AUTH_HEADER_REJECTED`, or a connection error), so the `✗` note
+  names the cause: `not configured`, `token rejected` or `unreachable`.
 
 ## Routing table
 
@@ -57,8 +58,8 @@ sends them in one `batch_web_search`; one that has several URLs sends them in on
 
 ## Failure handling
 
-- `failed` with `AUTH_HEADER_REJECTED` (401), or `needs authentication`, or an unreachable server: the backend is `✗`; carry on with
-  Tavily, Exa and the other lanes. Never ask the user to paste the token in chat.
+- `failed` with `INVALID_CONFIG` (`not configured`), `AUTH_HEADER_REJECTED` (401, `token rejected`), `needs authentication`, or an unreachable server (`unreachable`): the backend is `✗`; carry on with
+  Tavily, Exa and the other lanes. Print the cause and its fix from `SKILL.md`. Never ask the user to paste the token in chat.
 - Zero results from `batch_web_search` (SearXNG engines blocked or empty): treat it like a
   failed lane and lean on Tavily and Exa. Do not retry with the same query.
 - A URL refused as internal or private (the server's SSRF guard): report it and skip that
