@@ -69,10 +69,14 @@ step). There is no read-skip flag.
 ```bash
 trove items list --json --no-session | python3 -c "
 import json,sys,re
-topic_tokens = [t for t in re.split(r'\W+', '<TOPIC WORDS>'.lower()) if len(t) > 2]
+stop = set('the and for with from into about that this what how why are is of in on to a an vs'.split())
+words = set(re.findall(r'\w+', '<TOPIC WORDS>'.lower())) - stop
 items = json.load(sys.stdin)
 items = items if isinstance(items, list) else items.get('items', [])
-found = [i for i in items if any(tok in ((i.get('title') or '') + ' ' + (i.get('description') or '')).lower() for tok in topic_tokens)]
+def score(i):
+    text = (i.get('title') or '') + ' ' + (i.get('description') or '')
+    return len(words & set(re.findall(r'\w+', text.lower())))
+found = sorted((i for i in items if score(i)), key=score, reverse=True)
 for i in found[:20]:
     print(i['id'], '|', i['title'])
 print(len(found), 'matching of', len(items), 'items;', max(0, len(found) - 20), 'matches not shown')

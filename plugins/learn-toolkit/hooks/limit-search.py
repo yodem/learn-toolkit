@@ -19,6 +19,9 @@ RUN_SECONDS = 2 * 3600
 RUN_MAX_CALLS = 40
 RUN_MAX_CHARS = 400_000
 RESPONSE_MAX_CHARS = 20_000
+# A page batch ends with the server's arguments to continue, and the server already
+# shares 50,000 characters across its pages, so its whole result has to fit.
+PAGE_BATCH_MAX_CHARS = 55_000
 MAX_URLS_LISTED = 30
 
 TOOL_RE = re.compile(r"^mcp__plugin_learn-toolkit_(?:tavily|exa|firecrawl|web-research)__(.+)$")
@@ -152,7 +155,8 @@ def handle(data):
                 output = {"permissionDecision": "deny",
                           "permissionDecisionReason": f"learn-toolkit search limit: {reason}."}
         elif event == "PostToolUse":
-            room = max(0, min(RESPONSE_MAX_CHARS, RUN_MAX_CHARS - state["chars"]))
+            largest = PAGE_BATCH_MAX_CHARS if match.group(1) == "batch_crawl_urls" else RESPONSE_MAX_CHARS
+            room = max(0, min(largest, RUN_MAX_CHARS - state["chars"]))
             replaced, passed = cap_response(data.get("tool_response"), room)
             state["chars"] += passed
             state["seen"].append(signature(data))
