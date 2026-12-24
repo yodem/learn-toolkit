@@ -88,6 +88,44 @@ class LimitSearchTest(unittest.TestCase):
             out = self.post("web-research__batch_crawl_urls", {"urls": names}, response)
             self.assertIsNone(out)
 
+    def test_a_cut_page_keeps_its_closing_line_and_says_where_to_go_on(self):
+        # JSON envelope as recorded: a crawl_url result of 32,207 characters, just over the limit
+        closing = "\n\n... [page continues; call crawl_url again with start_char=36000.]"
+        text = json.dumps({"result": "w\n" * 2137 + "p" * (30_000 - 4274) + closing})
+        self.assertGreater(len(text), 32_000)
+        self.start()
+        args = {"url": "https://example.com/a", "start_char": 6000}
+        for response in (text, [{"type": "text", "text": text}]):
+            out = self.post("web-research__crawl_url", args, response)["updatedToolOutput"]
+            out = out if isinstance(out, str) else out[0]["text"]
+            self.assertTrue(out.endswith(closing))
+            self.assertIn("left out", out)
+            self.assertIn("ends at character 29,000", out)
+            self.assertIn("start_char=35000", out)
+
+    def test_a_cut_stealth_scrape_keeps_its_last_characters(self):
+        closing = "\n\n... [output truncated to stay within MCP response limits.]"
+        body = "p" * 32_207 + closing
+        self.start()
+        out = self.post("web-research__stealth_scrape", {"url": "u"}, body)["updatedToolOutput"]
+        self.assertTrue(out.endswith(body[-1000:]))
+        self.assertTrue(out.startswith(body[:29_000] + "\n[learn-toolkit limit"))
+        self.assertIn("ends at character 29,000", out)
+        self.assertNotIn("start_char=", out)
+
+    def test_a_cut_page_batch_keeps_its_closing_arguments(self):
+        urls = ["https://example.com/a", "https://example.com/b"]
+        closing = "\nbatch_crawl_urls " + json.dumps({"urls": urls, "start_chars": {urls[1]: 99000}})
+        head = f"=== [1/2] {urls[0]} | chars 0-100 ===\n" + "a" * 100 + "\n\n"
+        head += f"=== [2/2] {urls[1]} | chars 40,000-99,000, continues at start_char=99000 ===\n"
+        body = head + "b" * (55_300 - len(head) - len(closing)) + closing
+        self.start()
+        out = self.post("web-research__batch_crawl_urls", {"urls": urls},
+                        json.dumps({"result": body}))["updatedToolOutput"]
+        self.assertTrue(out.endswith(closing))
+        self.assertIn("left out", out)
+        self.assertIn(f'start_chars={{"{urls[1]}": {40_000 + 54_000 - len(head)}}}', out)
+
     def test_repeated_call_is_refused(self):
         self.start()
         for tool, args in CONNECTORS.items():
@@ -121,7 +159,8 @@ class LimitSearchTest(unittest.TestCase):
         for n in range(15):
             out = self.post("exa__web_search_exa", {"query": str(n)}, "x" * 30_000)
             passed += 30_000 if out is None else out["updatedToolOutput"].count("x")
-        self.assertEqual(passed, 400_000)
+        # the last 1,000 characters are kept even when nothing else fits
+        self.assertEqual(passed, 401_000)
         self.assertIn("400000 characters", self.pre(
             "exa__web_search_exa", {"query": "more", "numResults": 5})["permissionDecisionReason"])
 
@@ -132,21 +171,36 @@ class LimitSearchTest(unittest.TestCase):
 
 
 class TroveFilterTest(unittest.TestCase):
-    def test_only_matching_titles_are_printed(self):
+    # topic words with what could break or run a shell command
+    HOSTILE = 'the kafka streaming and this \'s רמב"ם $(touch ran) `touch ran` "; touch ran; \''
+
+    def shell(self, heading, placeholder, words, items):
         page = (PLUGIN / "skills/learn/references/trove-integration.md").read_text()
-        step = page.split("### Step 1:")[1].split("### Step 2:")[0]
-        code = re.search(r'python3 -c "\n(.*?)\n"\n```', step, re.S).group(1)
+        step = page.split(heading)[1]
+        command = re.search(r"```bash\n(.*?)\n```", step, re.S).group(1)
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "items.json").write_text(json.dumps(items))
+            Path(tmp, "trove").write_text(f"#!/bin/sh\ncat '{tmp}/items.json'\n")
+            Path(tmp, "trove").chmod(0o755)
+            env = dict(os.environ, PATH=tmp + os.pathsep + os.environ["PATH"])
+            done = subprocess.run(["bash", "-c", command.replace(placeholder, words)], cwd=tmp,
+                                  env=env, capture_output=True, text=True, check=True)
+            self.assertFalse(Path(tmp, "ran").exists())
+        return done.stdout.splitlines()
+
+    def test_only_matching_titles_are_printed(self):
         # stop words and parts of words must not match; more matching words come first
         items = [{"id": str(n), "title": "The art of this and that"} for n in range(25)]
         items += [{"id": "a", "title": "Kafka guide"}, {"id": "b", "title": "Kafkaesque tales"},
                   {"id": "c", "title": "Kafka streaming in practice"}]
-        done = subprocess.run(
-            [sys.executable, "-c", code.replace("<TOPIC WORDS>", "the kafka streaming and this")],
-            input=json.dumps(items), capture_output=True, text=True, check=True)
-        lines = done.stdout.splitlines()
+        lines = self.shell("### Step 1:", "<TOPIC WORDS>", self.HOSTILE, items)
         self.assertEqual(lines[:2], ["c | Kafka streaming in practice", "a | Kafka guide"])
         self.assertIn("2 matching of 28", lines[2])
 
+    def test_the_field_research_check_takes_any_topic(self):
+        items = [{"id": "a", "title": "Field Research — Kafka"}, {"id": "b", "title": "Kafka"}]
+        lines = self.shell("## Field Research Offer", "<TOPIC>", self.HOSTILE, items)
+        self.assertEqual(lines, ["a | Field Research — Kafka"])
 
     def test_the_plugin_has_no_bare_library_list(self):
         for path in PLUGIN.rglob("*.md"):

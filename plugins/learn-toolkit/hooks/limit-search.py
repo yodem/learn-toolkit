@@ -23,6 +23,9 @@ RESPONSE_MAX_CHARS = 30_000
 # shares 50,000 characters across its pages, so its whole result has to fit.
 PAGE_BATCH_MAX_CHARS = 55_000
 MAX_URLS_LISTED = 30
+# A closing line says how to read on, so a shortened text always keeps its end.
+TAIL_CHARS = 1000
+PAGE_HEADER_RE = re.compile(r"=== \[\d+/\d+\] (\S+) \| chars ([\d,]+)-[^\n]*\n")
 
 TOOL_RE = re.compile(r"^mcp__plugin_learn-toolkit_(?:tavily|exa|firecrawl|web-research)__(.+)$")
 SKILL_NAMES = {"learn-toolkit:learn", "learn"}
@@ -91,38 +94,75 @@ def check_call(data, tool, state):
     return None
 
 
-def cut(text, room):
-    """Return text within room, saying what was left out and keeping its URLs."""
-    if len(text) <= room:
+def unwrapped(text):
+    """The text inside a {"result": "..."} envelope, so that offsets count characters of the page."""
+    try:
+        value = json.loads(text)
+    except ValueError:
         return text
+    if isinstance(value, dict) and list(value) == ["result"] and isinstance(value["result"], str):
+        return value["result"]
+    return text
+
+
+def read_on(head, tool, args):
+    """How to fetch what follows the kept beginning, for the page tools that take an offset."""
+    if tool == "crawl_url":
+        # the server may put a "[BATCH THIS: ...]" line before the page
+        before = head.find("]\n\n") + 3 if head.startswith("[BATCH THIS") else 0
+        start = (args.get("start_char") or 0) + len(head) - before
+        return f"; to read on from there, call crawl_url with start_char={start}"
+    if tool == "batch_crawl_urls":
+        pages = list(PAGE_HEADER_RE.finditer(head))
+        if pages:
+            url, first = pages[-1].groups()
+            start = int(first.replace(",", "")) + len(head) - pages[-1].end()
+            offsets = json.dumps({url: start}, ensure_ascii=False)
+            return f"; to read on from there, call batch_crawl_urls with start_chars={offsets}"
+    return ""
+
+
+def cut(text, room, tool, args):
+    """Return (text, characters counted): the beginning and the last TAIL_CHARS within room,
+    with a note between them that says what was left out and keeps its URLs."""
+    if len(text) <= max(room, TAIL_CHARS):
+        return text, len(text)
+    text = unwrapped(text)
+    head = text[:max(0, room - TAIL_CHARS)]
+    omitted = len(text) - len(head) - TAIL_CHARS
+    if omitted <= 0:
+        return text, len(text)
+    tail = text[-TAIL_CHARS:]
     urls = []
-    for url in re.findall(r"https?://[^\s\"'<>)\]\\]+", text[room:]):
-        if url not in urls and url not in text[:room]:
+    for url in re.findall(r"https?://[^\s\"'<>)\]\\]+", text[len(head):-TAIL_CHARS]):
+        if url not in urls and url not in head and url not in tail:
             urls.append(url)
-    note = f"\n[learn-toolkit limit: {len(text) - room} characters omitted"
+    note = (f"\n[learn-toolkit limit: the beginning kept above ends at character {len(head):,} of this "
+            f"result. What lies between it and the last {TAIL_CHARS:,} characters below was left out "
+            f"({omitted:,} characters omitted){read_on(head, tool, args)}")
     if urls:
         note += "; source URLs in the omitted part: " + " ".join(urls[:MAX_URLS_LISTED])
         if len(urls) > MAX_URLS_LISTED:
             note += f" and {len(urls) - MAX_URLS_LISTED} more"
-    return text[:room] + note + "]"
+    return head + note + "]\n" + tail, len(head) + TAIL_CHARS
 
 
-def cap_response(response, room):
+def cap_response(response, room, tool, args):
     """Return (new response or None when unchanged, characters passed on)."""
     if isinstance(response, str):
-        passed = min(len(response), room)
-        return (cut(response, room) if len(response) > room else None), passed
+        text, passed = cut(response, room, tool, args)
+        return (text if text != response else None), passed
     if isinstance(response, list):
-        blocks, left, changed = [], room, False
+        blocks, total, changed = [], 0, False
         for block in response:
             if isinstance(block, dict) and isinstance(block.get("text"), str):
-                text = block["text"]
-                if len(text) > left:
-                    block = dict(block, text=cut(text, left))
+                text, passed = cut(block["text"], max(0, room - total), tool, args)
+                if text != block["text"]:
+                    block = dict(block, text=text)
                     changed = True
-                left -= min(len(text), left)
+                total += passed
             blocks.append(block)
-        return (blocks if changed else None), room - left
+        return (blocks if changed else None), total
     return None, len(json.dumps(response))
 
 
@@ -159,7 +199,8 @@ def handle(data):
         elif event == "PostToolUse":
             largest = PAGE_BATCH_MAX_CHARS if match.group(1) == "batch_crawl_urls" else RESPONSE_MAX_CHARS
             room = max(0, min(largest, RUN_MAX_CHARS - state["chars"]))
-            replaced, passed = cap_response(data.get("tool_response"), room)
+            replaced, passed = cap_response(data.get("tool_response"), room, match.group(1),
+                                            data.get("tool_input") or {})
             state["chars"] += passed
             state["seen"].append(signature(data))
             if replaced is not None:

@@ -45,6 +45,7 @@ Limits of this check: one answer per arm, so a difference of one fact may be cha
 none of these 5 results is cut, so they say nothing about what the new cap loses, and on
 results of this size it saves nothing. The cost of one answer leaves out the later turns that
 read the same result again.
+The count limits (results, URLs and calls) were not compared: only the character cap was.
 
 ## Lane doctor
 

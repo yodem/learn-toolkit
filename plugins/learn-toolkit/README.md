@@ -35,7 +35,8 @@ and web-research MCP tools in that session, for the main session and its helpers
 results a search (3 pages a Tavily extract, 5 pages otherwise), 40 search and fetch calls, no
 identical repeat by the same helper, 400,000 returned characters in total and 30,000 per response (55,000 for a
 `batch_crawl_urls` page batch, so that its arguments to continue survive). A cut response
-says how much was left out and lists the source URLs of that part. Not covered: the `tvly` and
+keeps its beginning and its last 1,000 characters, says in between how much was left out and where the
+beginning ends, and lists the source URLs of the left-out part. Not covered: the `tvly` and
 `firecrawl` CLIs, Sefaria, Trove, NotebookLM and Exa `agent_run`, which follow only the
 written rules. Also not covered: a result that is saved to a file (Claude Code does this with a
 result too large for the context); reading that file back has no limit and is not counted.
