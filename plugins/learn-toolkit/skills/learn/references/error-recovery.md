@@ -36,7 +36,7 @@ Loaded by SKILL.md when a backend, tool or step fails.
 | Notebook source count reaches 98 | Cap approaching | Create overflow notebook per `notebooklm-loading.md`, continue |
 | Studio artifact generation fails | NotebookLM internal error | Retry once; if it still fails, report "Failed" in the summary table |
 | `Artifact` tool unavailable, or the publish is refused | Not Claude Code, or the file is outside the allowed directories | Copy `learning-page.html` to the scratchpad and retry once; otherwise keep the local file, report its path and the reason, continue |
-| State file write fails | `/tmp` permission issue | Continue without state tracking; keep counts in-memory for this run |
+| State file write fails | `/tmp` is full or not writable | Make a folder that is writable, `mkdir -p "$HOME/dev/learn-research/.state"`, put `LEARN_STATE_DIR="$HOME/dev/learn-research/.state"` in front of every `state.py` command of this run, and run the failed command again. The checks stay the same; the Stop hook does not clear that folder |
 | `trove` not found | CLI not installed | `HAS_TROVE=false`; skip library subagent and Phase 7 silently |
 | `trove items list` fails | Auth issue | Warn once, set `HAS_TROVE=false`, continue |
 | `trove items read` fails for one item | Bad item id | Skip that item, continue with the rest |

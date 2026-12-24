@@ -1,20 +1,9 @@
 # Phase 0 CLI probes and setup messages
 
-Loaded by SKILL.md Phase 0 for the Tavily and Firecrawl CLI probes and the missing-backend messages.
+Loaded by SKILL.md Phase 0 when `scripts/probe.py` prints a `NOTE` or a backend is missing. The
+script runs the probes; this page says what to do about the result.
 
-#### Step 0a: Tavily CLI
-
-```bash
-tvly --version 2>/dev/null && echo "TAVILY_CLI=true" || echo "TAVILY_CLI=false"
-```
-
-If found, check authentication with `tvly auth --json` and read its `authenticated` field.
-`tvly auth` exits 0 even when signed out, so its exit code says nothing; do not use
-`tvly --status` either, whose two-part banner drops the auth line when piped:
-
-```bash
-tvly auth --json 2>/dev/null | python3 -c "import json,sys; d=json.loads(sys.stdin.read() or '{}'); print('TAVILY_CLI_AUTH=' + ('true' if d.get('authenticated') is True else 'false'))" || echo "TAVILY_CLI_AUTH=false"
-```
+#### Tavily CLI versions
 
 The CLI ships from npm as `@tavily/cli` (version 1.0 and up, Node.js 20.1+). A version
 below 1.0 is the PyPI `tavily-cli`, which is deprecated and frozen at 0.2.2; it still
@@ -23,19 +12,11 @@ and tell the user to switch with `npx @tavily/cli init`, then `uv tool uninstall
 Below version 0.1.8, which has no `tvly update`, try one upgrade and re-check `tvly --version` once:
 `uv tool upgrade tavily-cli` if `uv tool list` shows `tavily-cli`, otherwise `pipx upgrade
 tavily-cli`. Never pipe the installer script to a shell. Report it in the matrix as `[Tavily CLI ✓ (upgraded <old>→<new>)]`.
-Search and extract work from 0.1.6, so set `HAS_TAVILY_SKILLS=true` whenever `tvly` runs, whether or not the
-upgrade worked. Set `HAS_TAVILY_RESEARCH_CLI=true` only at 0.1.8 or newer, because `--deep` needs `tvly research
-<query> --citation-format --no-wait`. Set `HAS_TAVILY_CLI_AUTH=true` only when the probe prints `TAVILY_CLI_AUTH=true`; otherwise set it false.
+Then run the probe again. Search and extract work from 0.1.6; `--deep` needs 0.1.8.
 
-#### Step 0a-2: Firecrawl CLI
+#### Setup messages
 
-```bash
-firecrawl --status 2>/dev/null
-```
-
-Set `HAS_FIRECRAWL_CLI=true` when the output contains `Authenticated` (a signed-in free
-account); otherwise, or when the command is missing, set it false. Never run
-`firecrawl login` yourself.
+Never run `firecrawl login` or `tvly login` yourself.
 
 If Tavily is missing:
 > **Tavily is not connected.**
