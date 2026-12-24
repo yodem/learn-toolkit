@@ -67,16 +67,25 @@ step). There is no read-skip flag.
 ### Step 1: List items and match by topic
 
 ```bash
-trove items list --json
+trove items list --json --no-session | python3 -c "
+import json,sys,re
+topic_tokens = [t for t in re.split(r'\W+', '<TOPIC WORDS>'.lower()) if len(t) > 2]
+items = json.load(sys.stdin)
+items = items if isinstance(items, list) else items.get('items', [])
+found = [i for i in items if any(tok in ((i.get('title') or '') + ' ' + (i.get('description') or '')).lower() for tok in topic_tokens)]
+for i in found[:20]:
+    print(i['id'], '|', i['title'])
+print(len(found), 'matching of', len(items), 'items;', max(0, len(found) - 20), 'matches not shown')
+"
 ```
 
-Pipe it straight into `python3 -c`, as the example near the end of this file does,
-and never write the item list to a file (no `/tmp`, no `$OUT`). Parse the JSON output. Match items whose title or description contains keywords from
-the topic. Select up to 3 most relevant items.
+Only the matching titles may reach your context: never print the full list and never write it
+to a file (no `/tmp`, no `$OUT`). If nothing matches, run the same command once more with
+broader or related words in place of `<TOPIC WORDS>`. Select at most 3 books.
 
 ### Step 2: Read matching items
 
-For each matching item (max 3):
+For each selected book (at most 3 books, and at most 10 pages in total):
 
 ```bash
 trove items toc <item-id>
