@@ -67,16 +67,34 @@ step). There is no read-skip flag.
 ### Step 1: List items and match by topic
 
 ```bash
-trove items list --json
+python3 -c "
+import json,sys,re,subprocess
+stop = set('the and for with from into about that this what how why are is of in on to a an vs'.split())
+words = set(re.findall(r'\w+', sys.stdin.read().lower())) - stop
+items = json.loads(subprocess.check_output(['trove', 'items', 'list', '--json', '--no-session']))
+items = items if isinstance(items, list) else items.get('items', [])
+def score(i):
+    text = (i.get('title') or '') + ' ' + (i.get('description') or '')
+    return len(words & set(re.findall(r'\w+', text.lower())))
+found = sorted((i for i in items if score(i)), key=score, reverse=True)
+for i in found[:20]:
+    print(i['id'], '|', i['title'])
+print(len(found), 'matching of', len(items), 'items;', max(0, len(found) - 20), 'matches not shown')
+" <<'LEARN_TOPIC_END'
+<TOPIC WORDS>
+LEARN_TOPIC_END
 ```
 
-Pipe it straight into `python3 -c`, as the example near the end of this file does,
-and never write the item list to a file (no `/tmp`, no `$OUT`). Parse the JSON output. Match items whose title or description contains keywords from
-the topic. Select up to 3 most relevant items.
+The topic words go on their own lines between the two `LEARN_TOPIC_END` marks, as they are:
+nothing there is read by the shell. Never paste them into the code itself.
+
+Only the matching titles may reach your context: never print the full list and never write it
+to a file (no `/tmp`, no `$OUT`). If nothing matches, run the same command once more with
+broader or related words in place of `<TOPIC WORDS>`. Select at most 3 books.
 
 ### Step 2: Read matching items
 
-For each matching item (max 3):
+For each selected book (at most 3 books, and at most 10 pages in total):
 
 ```bash
 trove items toc <item-id>
@@ -169,16 +187,18 @@ existing book is found whatever shape its title takes. A strict match would sile
 create duplicates.
 
 ```bash
-trove items list --json --no-session | python3 -c "
-import json,sys,re
-topic_tokens = [t for t in re.split(r'\W+', '<TOPIC>'.lower()) if len(t) > 3]
-items = json.load(sys.stdin)
+python3 -c "
+import json,sys,re,subprocess
+topic_tokens = [t for t in re.split(r'\W+', sys.stdin.read().lower()) if len(t) > 3]
+items = json.loads(subprocess.check_output(['trove', 'items', 'list', '--json', '--no-session']))
 items = items if isinstance(items, list) else items.get('items', [])
 for i in items:
     t = (i.get('title') or '').lower()
     if 'field research' in t and any(tok in t for tok in topic_tokens):
         print(i['id'], '|', i['title'])
-"
+" <<'LEARN_TOPIC_END'
+<TOPIC>
+LEARN_TOPIC_END
 ```
 
 If nothing matches, create the book — enriching it **at creation**, per constraint 6

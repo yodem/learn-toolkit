@@ -26,7 +26,7 @@ server lives at https://github.com/yodem/learn-toolkit/tree/main/infra/web-resea
 |------|-----------------------|
 | `batch_web_search` | Every domain: the free extra search lane (up to 20 queries in one call). For tech use categories it/general |
 | `web_search` | A single follow-up query when only one is needed |
-| `batch_crawl_urls` | Every domain: fetch the keepers (up to 20 URLs) when Tavily/Exa extraction fails or returns thin text |
+| `batch_crawl_urls` | Every domain: fetch the keepers (up to 5 URLs) when Tavily/Exa extraction fails or returns thin text |
 | `crawl_url` | One URL, when only one page needs fetching |
 | `stealth_scrape` | A page that returned 403, 429 or a captcha elsewhere; pass `country` (ISO alpha-2) to route the proxy |
 | `extract_data` | Tables, lists and JSON-LD from a page, for the learning page |
@@ -54,7 +54,8 @@ letters, e.g. `US`); leave it out unless geo-targeting matters.
 
 One batch call per lane, never a loop of single calls. A subagent that has several queries
 sends them in one `batch_web_search`; one that has several URLs sends them in one
-`batch_crawl_urls`. Keep each batch at 20 items or fewer and split above that.
+`batch_crawl_urls`. Read at most 5 pages in one read, and set the tool's own size limit (such
+as `max_chars`) if it has one. Keep a query batch at 20 items or fewer.
 
 ## Failure handling
 

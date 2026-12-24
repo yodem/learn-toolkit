@@ -249,7 +249,7 @@ accumulating every subagent's raw exploration.
 
 **Token-economy rules — include in every subagent's prompt:**
 
-- Tavily CLI and Exa subagents: paste the two bullets of `${CLAUDE_SKILL_DIR}/references/search-rules.md` into their prompts (Tavily CLI output goes to a `mktemp -d` file read through a Python filter; Exa uses the discovered `__web_search_advanced_exa`, `__web_search_exa` and `__web_fetch_exa` tools with type `lite` or `auto`).
+- Tavily (MCP or CLI) and Exa subagents: paste the rules of `${CLAUDE_SKILL_DIR}/references/search-rules.md`, its limits included, into their prompts (Tavily CLI output goes to a `mktemp -d` file read through a Python filter; Exa uses the discovered `__web_search_advanced_exa`, `__web_search_exa` and `__web_fetch_exa` tools with type `lite` or `auto`).
 - Keyless Exa budget: the skill cannot read the Exa key, so whenever `HAS_TAVILY` is false,
   or a rate-limit error was seen in Phase 1 (on re-dispatch), each subagent gets at most 2
   Exa searches plus 3 fetches, prefers web-research `batch_web_search` when `HAS_WEB_RESEARCH`,
@@ -267,9 +267,10 @@ accumulating every subagent's raw exploration.
 - Sefaria subagents (domain `judaism` only) resolve the topic to a citation first, then
   pull commentary chains — never substitute open-web search for the primary text.
 - Trove `library` subagents follow
-  `${CLAUDE_SKILL_DIR}/references/trove-integration.md` — `trove items list --json`,
-  match up to 3 items by topic keywords, `trove items toc` then `trove items read` for the
-  relevant pages, and return the same digest contract (`kind: "library"`).
+  `${CLAUDE_SKILL_DIR}/references/trove-integration.md` — list with the filter command of
+  its Step 1 (only matching titles are printed, never the whole list), take up to 3 books,
+  `trove items toc` then `trove items read` for at most 10 pages in total, and return the
+  same digest contract (`kind: "library"`).
 
 **Verification gate:** every dispatched subagent returned at least one digest entry, and
 combined the roster produced at least 5 unique URLs/sources. If not, run **one** recovery

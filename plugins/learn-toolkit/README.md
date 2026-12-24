@@ -25,6 +25,23 @@ The workflow needs **at least one** of Tavily, Exa, Firecrawl or web-research to
 (Sefaria, Trove, NotebookLM) is optional and degrades gracefully when absent. See
 [Backends](#backends) below.
 
+Start `/learn-toolkit:learn` in a fresh session: every later call re-reads what the session
+already holds, so earlier work is paid for again throughout the run.
+
+## Search limits
+
+For two hours after a `/learn` call, a plugin hook limits the plugin's Tavily, Exa, Firecrawl
+and web-research MCP tools in that session, for the main session and its helpers: at most 5
+results a search (3 pages a Tavily extract, 5 pages otherwise), 40 search and fetch calls, no
+identical repeat by the same helper, 400,000 returned characters in total and 30,000 per response (55,000 for a
+`batch_crawl_urls` page batch, so that its arguments to continue survive). A cut response
+keeps its beginning and its last 1,000 characters, says in between how much was left out and where the
+beginning ends, and lists the source URLs of the left-out part. Not covered: the `tvly` and
+`firecrawl` CLIs, Sefaria, Trove, NotebookLM and Exa `agent_run`, which follow only the
+written rules. Also not covered: a result that is saved to a file (Claude Code does this with a
+result too large for the context); reading that file back has no limit and is not counted.
+The hook needs `python3`.
+
 ## How it routes
 
 `/learn-toolkit:learn` resolves exactly one of three domains before doing any research:
@@ -262,10 +279,11 @@ hit.
 ```
 learn-toolkit/                                 # Plugin root (plugins/learn-toolkit/)
 ├── .claude-plugin/
-│   └── plugin.json                            # Plugin manifest (name, version 2.5.1)
+│   └── plugin.json                            # Plugin manifest (name, version 2.5.2)
 ├── .mcp.json                                   # MCP servers (tavily, exa, exa-agent, firecrawl, web-research); keys from userConfig
 ├── hooks/
 │   ├── hooks.json
+│   ├── limit-search.py
 │   ├── validate-output.sh
 │   └── verify-artifacts.sh
 ├── scripts/
