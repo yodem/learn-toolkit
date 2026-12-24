@@ -64,11 +64,28 @@ class LimitSearchTest(unittest.TestCase):
     def test_oversized_response_is_cut_and_keeps_urls(self):
         self.start()
         for tool, args in CONNECTORS.items():
+            if tool.endswith("batch_crawl_urls"):
+                continue
             text = "x" * 30_000 + " https://example.com/omitted"
             out = self.post(tool, args, [{"type": "text", "text": text}])["updatedToolOutput"][0]["text"]
             self.assertLess(len(out), 20_300, tool)
             self.assertIn("characters omitted", out)
             self.assertIn("https://example.com/omitted", out)
+
+    def test_a_recorded_size_page_batch_stays_whole(self):
+        # Shape and size of a recorded batch_crawl_urls result: JSON with the server's
+        # page headers and its closing arguments to continue.
+        self.start()
+        names = [f"https://example.com/page-{n}" for n in range(1, 4)]
+        pages = "".join(f"=== [{n}/3] {url} | chars 0-12,000, start_char=12000 ===\n" + "w " * 6200
+                        for n, url in enumerate(names, 1))
+        closing = "batch_crawl_urls " + json.dumps(
+            {"urls": names, "start_chars": {url: 12000 for url in names}, "max_chars": 12000})
+        text = json.dumps({"result": pages + "\nRead the rest in ONE call:\n" + closing})
+        self.assertGreater(len(text), 37_000)
+        for response in (text, [{"type": "text", "text": text}]):
+            out = self.post("web-research__batch_crawl_urls", {"urls": names}, response)
+            self.assertIsNone(out)
 
     def test_repeated_call_is_refused(self):
         self.start()
@@ -109,11 +126,16 @@ class TroveFilterTest(unittest.TestCase):
         page = (PLUGIN / "skills/learn/references/trove-integration.md").read_text()
         step = page.split("### Step 1:")[1].split("### Step 2:")[0]
         code = re.search(r'python3 -c "\n(.*?)\n"\n```', step, re.S).group(1)
-        items = [{"id": "1", "title": "Kafka guide"}, {"id": "2", "title": "Private notes"}]
-        done = subprocess.run([sys.executable, "-c", code.replace("<TOPIC WORDS>", "kafka streaming")],
-                              input=json.dumps(items), capture_output=True, text=True, check=True)
-        self.assertIn("Kafka guide", done.stdout)
-        self.assertNotIn("Private notes", done.stdout)
+        # stop words and parts of words must not match; more matching words come first
+        items = [{"id": str(n), "title": "The art of this and that"} for n in range(25)]
+        items += [{"id": "a", "title": "Kafka guide"}, {"id": "b", "title": "Kafkaesque tales"},
+                  {"id": "c", "title": "Kafka streaming in practice"}]
+        done = subprocess.run(
+            [sys.executable, "-c", code.replace("<TOPIC WORDS>", "the kafka streaming and this")],
+            input=json.dumps(items), capture_output=True, text=True, check=True)
+        lines = done.stdout.splitlines()
+        self.assertEqual(lines[:2], ["c | Kafka streaming in practice", "a | Kafka guide"])
+        self.assertIn("2 matching of 28", lines[2])
 
 
 if __name__ == "__main__":

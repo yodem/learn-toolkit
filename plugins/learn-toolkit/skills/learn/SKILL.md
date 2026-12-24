@@ -249,7 +249,7 @@ accumulating every subagent's raw exploration.
 
 **Token-economy rules — include in every subagent's prompt:**
 
-- Tavily CLI and Exa subagents: paste the two bullets of `${CLAUDE_SKILL_DIR}/references/search-rules.md` into their prompts (Tavily CLI output goes to a `mktemp -d` file read through a Python filter; Exa uses the discovered `__web_search_advanced_exa`, `__web_search_exa` and `__web_fetch_exa` tools with type `lite` or `auto`).
+- Tavily (MCP or CLI) and Exa subagents: paste the rules of `${CLAUDE_SKILL_DIR}/references/search-rules.md`, its limits included, into their prompts (Tavily CLI output goes to a `mktemp -d` file read through a Python filter; Exa uses the discovered `__web_search_advanced_exa`, `__web_search_exa` and `__web_fetch_exa` tools with type `lite` or `auto`).
 - Keyless Exa budget: the skill cannot read the Exa key, so whenever `HAS_TAVILY` is false,
   or a rate-limit error was seen in Phase 1 (on re-dispatch), each subagent gets at most 2
   Exa searches plus 3 fetches, prefers web-research `batch_web_search` when `HAS_WEB_RESEARCH`,

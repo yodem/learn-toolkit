@@ -33,7 +33,8 @@ already holds, so earlier work is paid for again throughout the run.
 For two hours after a `/learn` call, a plugin hook limits the plugin's Tavily, Exa, Firecrawl
 and web-research MCP tools in that session, for the main session and its helpers: at most 5
 results a search (3 pages a Tavily extract, 5 pages otherwise), 40 search and fetch calls, no
-identical repeat, 400,000 returned characters in total and 20,000 per response. A cut response
+identical repeat, 400,000 returned characters in total and 20,000 per response (55,000 for a
+`batch_crawl_urls` page batch, so that its arguments to continue survive). A cut response
 says how much was left out and lists the source URLs of that part. Not covered: the `tvly` and
 `firecrawl` CLIs, Sefaria, Trove, NotebookLM and Exa `agent_run`, which follow only the
 written rules. The hook needs `python3`.
