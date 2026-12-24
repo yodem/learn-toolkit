@@ -4,7 +4,7 @@
 One script for four hook events. A /learn call starts a run for the session; while
 the run lasts, the plugin's search tools (main session and helpers alike) get:
 a bound on result parameters (PreToolUse deny, never an auto-approval), a budget of
-calls and returned characters per run, no identical repeat, and a cap on each
+calls and returned characters per run, no identical repeat by the same helper, and a cap on each
 response (PostToolUse). Anything unexpected fails open. CLI searches are not covered.
 """
 import fcntl
@@ -18,7 +18,7 @@ import time
 RUN_SECONDS = 2 * 3600
 RUN_MAX_CALLS = 40
 RUN_MAX_CHARS = 400_000
-RESPONSE_MAX_CHARS = 20_000
+RESPONSE_MAX_CHARS = 30_000
 # A page batch ends with the server's arguments to continue, and the server already
 # shares 50,000 characters across its pages, so its whole result has to fit.
 PAGE_BATCH_MAX_CHARS = 55_000
@@ -35,6 +35,7 @@ NUMBER_LIMITS = {
     "firecrawl_search": [("limit", 5, True)],
     "web_fetch_exa": [("maxCharacters", 4000, True)],
     "web_search": [("max_results", 5, False)],
+    "batch_web_search": [("max_results", 5, False)],
 }
 # tool name suffix -> (list parameter, maximum length)
 LIST_LIMITS = {
@@ -56,7 +57,8 @@ def start_run(session_id):
 
 
 def signature(data):
-    return data["tool_name"] + json.dumps(data.get("tool_input"), sort_keys=True)
+    # per helper (the main session has no agent_id): one must not be refused a result it never saw
+    return (data.get("agent_id") or "") + " " + data["tool_name"] + json.dumps(data.get("tool_input"), sort_keys=True)
 
 
 def parameter_problem(tool, args):

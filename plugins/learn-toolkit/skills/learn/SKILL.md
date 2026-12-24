@@ -267,9 +267,10 @@ accumulating every subagent's raw exploration.
 - Sefaria subagents (domain `judaism` only) resolve the topic to a citation first, then
   pull commentary chains — never substitute open-web search for the primary text.
 - Trove `library` subagents follow
-  `${CLAUDE_SKILL_DIR}/references/trove-integration.md` — `trove items list --json`,
-  match up to 3 items by topic keywords, `trove items toc` then `trove items read` for the
-  relevant pages, and return the same digest contract (`kind: "library"`).
+  `${CLAUDE_SKILL_DIR}/references/trove-integration.md` — list with the filter command of
+  its Step 1 (only matching titles are printed, never the whole list), take up to 3 books,
+  `trove items toc` then `trove items read` for at most 10 pages in total, and return the
+  same digest contract (`kind: "library"`).
 
 **Verification gate:** every dispatched subagent returned at least one digest entry, and
 combined the roster produced at least 5 unique URLs/sources. If not, run **one** recovery

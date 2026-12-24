@@ -56,7 +56,8 @@ class LimitSearchTest(unittest.TestCase):
                            ("tavily__tavily_extract", {"urls": ["u"] * 4}),
                            ("exa__web_search_exa", {"query": "q"}),
                            ("firecrawl__firecrawl_search", {"query": "q", "limit": 10}),
-                           ("web-research__batch_crawl_urls", {"urls": ["u"] * 6})]:
+                           ("web-research__batch_crawl_urls", {"urls": ["u"] * 6}),
+                           ("web-research__batch_web_search", {"queries": ["q"], "max_results": 8})]:
             self.assertEqual(self.pre(tool, args)["permissionDecision"], "deny", tool)
         for tool, args in CONNECTORS.items():
             self.assertIsNone(self.pre(tool, args), tool)
@@ -66,9 +67,9 @@ class LimitSearchTest(unittest.TestCase):
         for tool, args in CONNECTORS.items():
             if tool.endswith("batch_crawl_urls"):
                 continue
-            text = "x" * 30_000 + " https://example.com/omitted"
+            text = "x" * 40_000 + " https://example.com/omitted"
             out = self.post(tool, args, [{"type": "text", "text": text}])["updatedToolOutput"][0]["text"]
-            self.assertLess(len(out), 20_300, tool)
+            self.assertLess(len(out), 30_300, tool)
             self.assertIn("characters omitted", out)
             self.assertIn("https://example.com/omitted", out)
 
@@ -94,6 +95,15 @@ class LimitSearchTest(unittest.TestCase):
             self.post(tool, args, "result")
             self.assertEqual(self.pre(tool, args)["permissionDecision"], "deny", tool)
 
+    def test_one_helper_is_not_refused_what_only_another_saw(self):
+        self.start()
+        call = {"tool_name": PREFIX + "exa__web_search_exa",
+                "tool_input": {"query": "q", "numResults": 5}}
+        self.hook("PostToolUse", agent_id="a1", tool_response="result", **call)
+        self.assertIsNone(self.hook("PreToolUse", agent_id="a2", **call))
+        self.assertIsNone(self.hook("PreToolUse", **call))
+        self.assertEqual(self.hook("PreToolUse", agent_id="a1", **call)["permissionDecision"], "deny")
+
     def test_empty_response_passes_unchanged(self):
         self.start()
         for tool, args in CONNECTORS.items():
@@ -108,9 +118,9 @@ class LimitSearchTest(unittest.TestCase):
             "exa__web_search_exa", {"query": "more", "numResults": 5})["permissionDecisionReason"])
         self.start()
         passed = 0
-        for n in range(22):
-            out = self.post("exa__web_search_exa", {"query": str(n)}, "x" * 20_000)
-            passed += 20_000 if out is None else out["updatedToolOutput"].count("x")
+        for n in range(15):
+            out = self.post("exa__web_search_exa", {"query": str(n)}, "x" * 30_000)
+            passed += 30_000 if out is None else out["updatedToolOutput"].count("x")
         self.assertEqual(passed, 400_000)
         self.assertIn("400000 characters", self.pre(
             "exa__web_search_exa", {"query": "more", "numResults": 5})["permissionDecisionReason"])
@@ -136,6 +146,13 @@ class TroveFilterTest(unittest.TestCase):
         lines = done.stdout.splitlines()
         self.assertEqual(lines[:2], ["c | Kafka streaming in practice", "a | Kafka guide"])
         self.assertIn("2 matching of 28", lines[2])
+
+
+    def test_the_plugin_has_no_bare_library_list(self):
+        for path in PLUGIN.rglob("*.md"):
+            for line in path.read_text().splitlines():
+                if "trove items list --json" in line:
+                    self.assertIn("| python3", line, path.name)
 
 
 if __name__ == "__main__":
