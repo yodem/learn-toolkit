@@ -80,12 +80,14 @@ resolved domain's file in full before dispatching any research.
    domain. Each subagent returns digests (URL/id, title, kind, why it matters, key
    claims) — never raw page dumps.
 4. **Phase 2 — Merge and synthesize.** Dedupe, rank by the domain's source hierarchy,
-   write a ~500-word synthesis in three sections, basics first: **Basics** (terms
+   write a synthesis in three sections, basics first: **Basics** (terms
    defined, a mental model, a minimal example — no numbers or tables), **Advanced
    usage**, **Related research**.
 5. **Phase 2.5 — Save local files.** Always runs, regardless of what backends were
    available. Output goes to `$HOME/dev/learn-research/learn-<topic-slug>/` —
-   **`/tmp` is never used** for this durable output.
+   **`/tmp` is never used** for this durable output. A new run on a finished subject
+   keeps the old folder under another name. **Phase 2.6** then checks every link and
+   compares five claims with their sources.
 6. **Phase 3-5 — NotebookLM package (optional).** Loads sources into a notebook, then
    generates podcast, infographic, mind map, flashcards, and a domain-adapted study
    guide in parallel, and polls until each artifact completes. See
@@ -261,7 +263,7 @@ Research is always saved locally, regardless of which optional backends are avai
 ```
 $HOME/dev/learn-research/learn-<topic-slug>/
   README.md              — index with TOC, metadata, domain, date
-  research-summary.md    — ~500-word synthesis
+  research-summary.md    — the synthesis, basics first
   sources/
     01-primary.md        — official docs, or Sefaria text, per domain
     02-library.md        — Trove sources
@@ -279,7 +281,7 @@ hit.
 ```
 learn-toolkit/                                 # Plugin root (plugins/learn-toolkit/)
 ├── .claude-plugin/
-│   └── plugin.json                            # Plugin manifest (name, version 2.5.2)
+│   └── plugin.json                            # Plugin manifest (name, version 2.6.0)
 ├── .mcp.json                                   # MCP servers (tavily, exa, exa-agent, firecrawl, web-research); keys from userConfig
 ├── hooks/
 │   ├── hooks.json
@@ -295,11 +297,16 @@ learn-toolkit/                                 # Plugin root (plugins/learn-tool
 └── skills/
     └── learn/
         ├── SKILL.md                            # The one command: phases, flags, routing
+        ├── scripts/
+        │   ├── probe.py                        # Which command-line tools exist
+        │   ├── state.py                        # State of a run: save, resume, check each phase
+        │   └── check_links.py                  # Sections, sources, links and five claims
         └── references/
             ├── domains/
             │   ├── tech.md
             │   ├── philosophy.md
             │   └── judaism.md
+            ├── later-phases.md                # Phases 2, 2.5, 2.6 and 7
             ├── notebooklm-deep-research.md    # NotebookLM Deep Research lane (--deep)
             ├── gemini-deep-research.md        # Gemini app Deep Research lane (--gemini)
             ├── notebooklm-loading.md           # Notebook overflow logic

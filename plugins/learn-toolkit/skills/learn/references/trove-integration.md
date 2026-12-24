@@ -116,7 +116,7 @@ contract (`kind: "library"`) rather than a standalone report — it does not pri
 folded into Phase 2's merge alongside every other backend's digests:
 
 ```json
-[{"url": "item-id", "title": "Document Title", "kind": "library",
+[{"url": "trove:<book id>:<page>", "title": "Document Title", "kind": "library",
   "why_it_matters": "one sentence", "key_claims": ["...", "..."]}]
 ```
 
@@ -156,7 +156,7 @@ location for this workflow.
 ```
 $HOME/dev/learn-research/learn-<topic-slug>/
   README.md              — index with TOC, metadata, date
-  research-summary.md    — 500-word synthesis
+  research-summary.md    — the synthesis, basics first
   sources/
     01-official-docs.md
     02-library.md         — Trove sources (if any)
@@ -180,9 +180,7 @@ to append this session's findings to a per-topic field-research book. This repla
 old write-enabling flag entirely; there is no flag to check, only a question to ask the
 user.
 
-**Existence check must be format-tolerant.** Only one precedent book exists
-(`Claude Code Orchestration in Practice — Field Research 2026-08`); that is n=1, not a
-convention. Match case-insensitively on `field research` **plus** topic tokens, so an
+**Existence check must be format-tolerant.** Titles follow no fixed convention. Match case-insensitively on `field research` **plus** topic tokens, so an
 existing book is found whatever shape its title takes. A strict match would silently
 create duplicates.
 
@@ -201,8 +199,12 @@ for i in items:
 LEARN_TOPIC_END
 ```
 
-If nothing matches, create the book — enriching it **at creation**, per constraint 6
-above:
+That search only reads. Now ask, as Phase 7 of `later-phases.md` says, and name the book found or
+say that a new one would be made. **Without a yes, write nothing: no book, no entry.** When nobody
+can answer, that is a no.
+
+After a yes, and only if no book matched, create it, enriching it **at creation**, per
+constraint 6 above:
 
 ```bash
 trove items create "Field Research — <Topic>" \
@@ -214,7 +216,7 @@ trove items enrich <id> \
   --no-session
 ```
 
-Append the entry, then verify by reading back — never by trusting the append command's
+After the same yes, append the entry, then verify by reading back — never by trusting the append command's
 own log output (constraint 5):
 
 ```bash

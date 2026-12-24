@@ -1,0 +1,5 @@
+[{"url":"https://docs.example.com/log","title":"The log","kind":"official_docs","why_it_matters":"Primary.","key_claims":["A topic is an append-only log."]},
+ {"url":"https://docs.example.com/groups","title":"Consumer groups","kind":"official_docs","why_it_matters":"Primary.","key_claims":["Each partition goes to one consumer of a group."]},
+ {"url":"https://blog.example.com/lag","title":"Lag","kind":"discussion","why_it_matters":"Practice.","key_claims":["Lag grows when consumers are slower than producers."]},
+ {"url":"https://blog.example.com/keys_(hot)","title":"Hot keys","kind":"discussion","why_it_matters":"Practice.","key_claims":["One hot key overloads one partition."]},
+ {"url":"trove:b1:12","title":"Streaming Book","kind":"library","why_it_matters":"Library.","key_claims":["Order holds inside one partition only."]}]
