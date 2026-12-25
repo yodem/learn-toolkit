@@ -3,7 +3,7 @@
 
 Reads one Claude Code session file and prints counts only, never message text.
 
-    python3 maintainer/deferred_check.py                 newest personal session
+    python3 maintainer/deferred_check.py                 newest personal session offered the tool
     python3 maintainer/deferred_check.py <file|id>       that session (a helper file works too)
     python3 maintainer/deferred_check.py --fixture       a small built-in example
 
@@ -105,12 +105,24 @@ def verdict(counts: dict) -> tuple[int, str]:
     return 0, "firecrawl_search is loaded on demand and returned a result"
 
 
+def offered(path: Path) -> bool:
+    counts = count(read_rows(path))
+    return bool(counts["search_in_full"] or counts["search_on_demand"])
+
+
 def find_session(name: str | None, projects: Path) -> Path | None:
-    """The named file or session id, else the newest session under `projects`."""
+    """The named file or session id, else the newest session under `projects`.
+
+    Without a name, sessions that were never offered the tool (one-shot headless
+    calls with no tools, mostly) are passed over; if none was offered it, the
+    newest file is returned so that the verdict says why.
+    """
     if name and Path(name).is_file():
         return Path(name)
-    found = list(projects.glob(f"*/{name or '*'}.jsonl"))
-    return max(found, key=lambda p: p.stat().st_mtime) if found else None
+    found = sorted(projects.glob(f"*/{name or '*'}.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)
+    if not found:
+        return None
+    return found[0] if name else next((p for p in found if offered(p)), found[0])
 
 
 def main(argv: list[str] | None = None) -> int:

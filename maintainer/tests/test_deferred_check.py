@@ -73,6 +73,17 @@ class SessionFileTest(unittest.TestCase):
             self.assertIsNone(dc.find_session("absent", Path(tmp)))
             self.assertEqual(code(dc.read_rows(project / "new.jsonl")), 0)
 
+    def test_default_skips_a_newer_session_without_the_tool(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / "p"
+            project.mkdir()
+            one_shot = [{"type": "api-request-shape", "shape": {"tools": []}}]
+            for stamp, name, session in ((1000, "real", rows()), (2000, "oneshot", one_shot)):
+                path = project / f"{name}.jsonl"
+                path.write_text("\n".join(map(json.dumps, session)))
+                os.utime(path, (stamp, stamp))
+            self.assertEqual(dc.find_session(None, Path(tmp)).stem, "real")
+
     def test_fixture_flag_prints_counts_and_exits_zero(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
