@@ -155,6 +155,21 @@ class ReviewFixes(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0, result.stdout)
                 self.assertIn(f"removed Exa option `{name}`", result.stdout)
 
+    def test_lint_flags_retired_category_forms_the_old_rule_misses(self):
+        for extra in ('Use `category`: "github" for repos.',
+                      "Set category: `pdf` for papers.",
+                      'Set category: "pdfs" for papers.'):
+            with self.subTest(extra=extra):
+                result = self._lint_with(extra)
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertIn("removed Exa option `category`", result.stdout)
+
+    def test_lint_reports_retired_category_once(self):
+        result = self._lint_with('Search with category: "github" for repos.')
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(result.stdout.count("FAIL:"), 1, result.stdout)
+        self.assertIn("deprecated Exa category `github`", result.stdout)
+
     def test_lint_allows_prohibitions_and_other_categories(self):
         result = self._lint_with("Never pass `category`, `subpages`, `subpageTarget` or `additionalQueries`.\n\n"
                                  "Call `batch_web_search` with `categories: it`.\n\ncategories=general")
