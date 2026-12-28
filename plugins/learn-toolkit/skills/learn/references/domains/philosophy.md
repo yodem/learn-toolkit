@@ -22,9 +22,9 @@ backend; take the first `$WEB_LANES` (see SKILL.md Phase 0.5). A query intent wh
 backend is not chosen moves to the first chosen lane, so a single lane still covers the
 first two intents in order.
 
-1. **exa** — literature: `web_search_advanced_exa` with `category: "publication"` for papers,
-   plus `category: "personal site"` for essays. Exa's personal-site index is its documented
-   strength; use it rather than domain-filtered Tavily here.
+1. **exa** — literature: `web_search_advanced_exa` with a query describing a peer-reviewed
+   article for papers, plus a query describing a personal essay or practitioner write-up for
+   essays. Essays are an Exa strength; use it rather than domain-filtered Tavily here.
 2. **tavily** — overview: encyclopedic and orienting material (SEP, IEP, university course
    pages).
 3. **firecrawl** — keyless Firecrawl `firecrawl_search` (at most 2 queries) plus

@@ -27,7 +27,7 @@ backend; take the first `$WEB_LANES` (see SKILL.md Phase 0.5). A query intent wh
 backend is not chosen moves to the first chosen lane, so a single lane still covers the
 first two intents in order.
 
-1. **exa** — `web_search_advanced_exa` with `category: "publication"` for academic articles.
+1. **exa** — `web_search_advanced_exa` with a query describing a peer-reviewed academic article.
 2. **tavily** — shiurim, encyclopedic entries and community scholarship.
 3. **firecrawl** — keyless Firecrawl `firecrawl_search` (at most 2 queries) plus
    `firecrawl_scrape` for up to 3 of its own results, favouring JS-heavy pages and public
@@ -42,8 +42,8 @@ primary text (Sefaria) > classical commentators > library (Trove) > academic sch
 Sefaria first. Resolve the topic to a citation before searching the open web, so that
 secondary sources are evaluated against the text rather than substituting for it.
 
-Exa secondary research — use `web_search_advanced_exa` with `category: "publication"`;
-describe the ideal page:
+Exa secondary research — use `web_search_advanced_exa`; describe the ideal page, such as
+a peer-reviewed article:
 
 - GOOD: `"academic article on the reception history of <text> among medieval commentators"`
 - BAD: `"<text> commentary history"`
