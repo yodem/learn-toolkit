@@ -10,7 +10,7 @@ Install guidance for end users lives in `CLAUDE.md` and `plugins/learn-toolkit/r
 - `bash plugins/learn-toolkit/scripts/lint-skill.sh` — 13 static checks on the skill, its references and `.mcp.json`. Required after any change under `plugins/learn-toolkit/`.
 - `python3 -m unittest discover -s maintainer/tests` — maintainer tests. CI (`.github/workflows/ci.yml`) runs them on every PR and push to `main`.
 - `claude plugin validate plugins/learn-toolkit` — manifest, hooks and MCP config.
-- `python3 maintainer/check-backends.py --offline` — static drift checks; drop `--offline` to compare against live Exa/Tavily.
+- `python3 maintainer/check-backends.py --offline` — static drift checks; drop `--offline` to compare against live Exa/Tavily. The weekly check comes from the factory's drift pipeline, which reads its commands from `.drive/drift.json`. Finding ids name the subject, not the value; keep them stable.
 - Clean install into a throwaway config (call the binary, `whence -p claude`, if `claude` is a shell function). With no keys, Exa and Firecrawl connect, Tavily is rejected, Exa Agent needs auth and web-research is unset:
 
   ```bash
@@ -25,4 +25,4 @@ Install guidance for end users lives in `CLAUDE.md` and `plugins/learn-toolkit/r
 - Never put API keys or tokens in files, examples or chat; keys come from plugin `userConfig` (keychain).
 - Name MCP tools without a hardcoded `mcp__…` prefix in the skill; discover them with `ToolSearch` (the lint enforces it).
 - `maintainer/`, `infra/` and `docs/` are not shipped to plugin users; only `plugins/learn-toolkit/` is.
-- Backend drift PRs (`backend-drift/YYYY-MM-DD`) come from a weekly job on the maintainer's machine; a newer one supersedes older open ones.
+- Backend drift PRs come from the factory's drift pipeline through `.drive/drift.json`; their branches start with `drift/`. List updates (`maintainer/backend-snapshot.json`) come from a script; other fixes always wait for the maintainer.

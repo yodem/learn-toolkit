@@ -1,0 +1,14 @@
+{
+  "check": ["python3", "maintainer/check-backends.py", "--json"],
+  "refresh": ["python3", "maintainer/check-backends.py", "--update-snapshot"],
+  "baseline": "maintainer/backend-snapshot.json",
+  "sources": [
+    "https://exa.ai/docs/llms.txt",
+    "https://exa.ai/docs/changelog.md",
+    "https://exa.ai/docs/reference/deprecations.md",
+    "https://exa.ai/docs/get-started/exa-mcp.md",
+    "https://docs.tavily.com/llms.txt",
+    "https://docs.tavily.com/changelog.md",
+    "https://docs.tavily.com/documentation/mcp.md"
+  ]
+}

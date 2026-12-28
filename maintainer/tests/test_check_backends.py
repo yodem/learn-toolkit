@@ -238,5 +238,122 @@ class ExaParams(unittest.TestCase):
                     self.assertRegex(docs, rf"(?<![A-Za-z]){option}(?![A-Za-z])")
 
 
+class FindingIdTests(unittest.TestCase):
+    """Every finding has a stable id and a kind, as the drift pipeline's report contract asks."""
+
+    SNAPSHOT = {"versions": {name: "0.9.0" for name in cb.PACKAGES}, "exa_known_tools": [], "tavily_tools": ["tavily_search", "tavily_extract"],
+                "doc_links": {"exa": ["https://exa.ai/docs/gone.md"], "tavily": ["https://docs.tavily.com/gone.md"]}}
+
+    def _run(self, version="1.0.0", pages=("https://exa.ai/docs/new.md",), break_things=True, fail=None):
+        advanced = "web_search_advanced_exa"
+        tools = [{"name": name, "inputSchema": {"properties": {option: {} for option in options
+                                                              if not (break_things and option == "type")}}}
+                 for name, options in cb.EXA_PARAMS.items()]
+        if break_things:
+            tools.append({"name": "surprise_exa"})
+        tavily = ["tavily_search", "tavily_new"] + ([] if break_things else ["tavily_extract"])
+        registry = "".join(f'  {name}: {{\n    name: "Tool",\n  }},\n'
+                           for name in (advanced, "web_search_exa", "agent_run", "brand_new_exa"))
+
+        def fetch(url, headers=None, body=None):
+            if fail:
+                raise OSError(fail)
+            if url == cb.EXA_REGISTRY:
+                return 200, registry, {}
+            if body:
+                request = json.loads(body)
+                listed = tools if "mcp.exa.ai" in url else [{"name": name} for name in tavily]
+                result = {"tools": listed} if request["method"] == "tools/list" else {}
+                return 200, json.dumps({"jsonrpc": "2.0", "id": request["id"], "result": result}), {}
+            for package_url, path in cb.PACKAGES.values():
+                if url == package_url:
+                    value = version
+                    for key in reversed(path):
+                        value = {key: value}
+                    return 200, json.dumps(value), {}
+            links = pages if url == cb.DOC_INDEXES["exa"] else ("https://docs.tavily.com/new.md",)
+            return 200, "\n".join(f"[page]({link})" for link in links), {}
+
+        original = cb.SNAPSHOT
+        with tempfile.TemporaryDirectory() as temp_dir:
+            cb.SNAPSHOT = pathlib.Path(temp_dir) / "snap.json"
+            cb.SNAPSHOT.write_text(json.dumps(self.SNAPSHOT), encoding="utf-8")
+            try:
+                return cb.run(fetch=fetch)
+            finally:
+                cb.SNAPSHOT = original
+
+    def _assert_contract(self, report):
+        self.assertLessEqual(set(report), {"status", "findings", "snapshot"})
+        ids = [f.get("id") for f in report["findings"]]
+        self.assertEqual(len(ids), len(set(ids)), ids)
+        for f in report["findings"]:
+            self.assertLessEqual(set(f), {"id", "severity", "kind", "detail", "check", "old", "new"}, f)
+            self.assertRegex(f.get("id") or "", r"^[A-Za-z0-9._:/@-]{1,120}\Z")
+            self.assertIn(f.get("kind"), ("version", "docs-page", "tool", "break"), f)
+            self.assertIn(f["severity"], ("info", "breaking"))
+            self.assertEqual(f["kind"] == "break", f["severity"] == "breaking", f)
+            self.assertTrue(0 < len(f["detail"]) < 2000 and f["detail"].isprintable(), f)
+            self.assertIn("check", f)
+
+    @staticmethod
+    def _by_id(report):
+        return {f["id"]: f for f in report["findings"]}
+
+    def test_every_kind_has_its_id(self):
+        report = self._run()
+        self._assert_contract(report)
+        self.assertEqual(report["status"], "breaking", report)
+        self.assertIn("snapshot", report)
+        expected = {f"version:{name}": "version" for name in cb.PACKAGES}
+        expected.update({f"docs-page:{site}:{change}": "docs-page"
+                         for site in ("exa", "tavily") for change in ("added", "removed")})
+        expected.update({"tool:exa:brand_new_exa": "tool", "tool:tavily:tavily_new": "tool",
+                         "break:exa:tool:web_fetch_exa": "break", "break:tavily:tool:tavily_extract": "break",
+                         "break:exa:option:web_search_advanced_exa:type": "break",
+                         "break:exa:live-list": "break"})
+        self.assertEqual({key: f["kind"] for key, f in self._by_id(report).items()}, expected)
+
+    def test_lint_failure_has_an_id(self):
+        original = cb.ROOT
+        with tempfile.TemporaryDirectory() as temp_dir:
+            cb.ROOT = pathlib.Path(temp_dir)
+            try:
+                report = cb.run(fetch=None, offline=True)
+            finally:
+                cb.ROOT = original
+        self._assert_contract(report)
+        self.assertEqual(list(self._by_id(report)), ["break:lint"])
+
+    def test_ids_stay_and_values_change(self):
+        first, second = self._by_id(self._run("1.0.0")), self._by_id(self._run("2.0.0"))
+        self.assertEqual(set(first), set(second))
+        one, two = first["version:exa-py"], second["version:exa-py"]
+        self.assertEqual((one["old"], one["new"], two["new"]), ("0.9.0", "1.0.0", "2.0.0"))
+
+    def test_docs_detail_names_the_site(self):
+        findings = self._by_id(self._run())
+        self.assertIn("Exa", findings["docs-page:exa:added"]["detail"])
+        self.assertIn("Tavily", findings["docs-page:tavily:removed"]["detail"])
+
+    def test_long_page_list_is_shortened_and_still_tells_sets_apart(self):
+        pages = [f"https://exa.ai/docs/{number:03}-{'x' * 150}.md" for number in range(60)]
+        first = self._run(pages=pages)
+        second = self._run(pages=pages[:-1] + ["https://exa.ai/docs/zzz.md"])
+        self._assert_contract(first)
+        self._assert_contract(second)
+        one = self._by_id(first)["docs-page:exa:added"]["detail"]
+        two = self._by_id(second)["docs-page:exa:added"]["detail"]
+        self.assertIn("(60)", one)
+        self.assertIn("more", one)
+        self.assertNotEqual(one, two)
+
+    def test_error_report_is_valid_and_exits_3(self):
+        report = self._run(fail="network\n\x1bdown " + "x" * 5000)
+        self._assert_contract(report)
+        self.assertEqual((report["status"], cb.exit_code(report)), ("error", 3))
+        self.assertEqual(list(self._by_id(report)), ["break:probe"])
+
+
 if __name__ == "__main__":
     unittest.main()
