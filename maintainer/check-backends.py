@@ -29,6 +29,16 @@ PACKAGES = {
 DOC_INDEXES = {"exa": "https://exa.ai/docs/llms.txt", "tavily": "https://docs.tavily.com/llms.txt"}
 DEPRECATED = {"get_code_context_exa", "company_research_exa", "people_search_exa", "linkedin_search_exa",
               "deep_search_exa", "crawling_exa", "deep_researcher_start", "deep_researcher_check"}
+# The option names the skill tells agents to pass, per Exa tool.
+EXA_PARAMS = {
+    "web_search_advanced_exa": (
+        "query", "objective", "numResults", "type", "includeDomains", "excludeDomains",
+        "startPublishedDate", "endPublishedDate", "userLocation", "moderation", "decisions",
+        "textMaxCharacters", "snapshotAsOf", "enableHighlights", "highlightsMaxCharacters",
+        "highlightsQuery", "enableSummary", "maxAgeHours"),
+    "web_search_exa": ("query", "objective", "numResults"),
+    "web_fetch_exa": ("urls", "maxCharacters"),
+}
 
 
 class ProbeError(RuntimeError):
@@ -96,12 +106,32 @@ def _rpc(fetch, url, headers, method, params=None, session=None):
 _rpc.ids = iter(range(1, 1000000))
 
 
-def mcp_tools(fetch, url, headers):
+def mcp_tool_list(fetch, url, headers):
     _, session = _rpc(fetch, url, headers, "initialize", {"protocolVersion": "2025-03-26", "capabilities": {},
                                                           "clientInfo": {"name": "learn-toolkit-check", "version": "1.0"}})
     _rpc(fetch, url, headers, "notifications/initialized", session=session)
     result, _ = _rpc(fetch, url, headers, "tools/list", session=session)
-    return sorted(tool["name"] for tool in result.get("tools", []))
+    return result.get("tools", [])
+
+
+def mcp_tools(fetch, url, headers):
+    return sorted(tool["name"] for tool in mcp_tool_list(fetch, url, headers))
+
+
+def compare_exa_params(tools):
+    """A tool absent from the live list is compare_live_exa's finding, not this one's."""
+    findings = []
+    for tool in tools:
+        name = tool["name"]
+        if name not in EXA_PARAMS:
+            continue
+        properties = (tool.get("inputSchema") or {}).get("properties")
+        if not properties:
+            raise ProbeError(f"live Exa tool {name} has no inputSchema properties")
+        findings.extend({"severity": "breaking", "check": "exa-params",
+                         "detail": f"{name} no longer accepts option `{option}`"}
+                        for option in EXA_PARAMS[name] if option not in properties)
+    return findings
 
 
 def compare_exa(used, current, deprecated, known=None):
@@ -183,8 +213,10 @@ def run(fetch=http_fetch, offline=False):
         findings.extend(compare_exa(used, current, deprecated, snapshot.get("exa_known_tools", [])))
         config = json.loads((ROOT / ".mcp.json").read_text(encoding="utf-8"))["mcpServers"]
         exa_url = next(server["url"] for server in config.values() if "mcp.exa.ai" in server.get("url", "") and "agent_run" not in server["url"])
-        live_exa = mcp_tools(fetch, exa_url, {"x-api-key": ""})
+        exa_tools = mcp_tool_list(fetch, exa_url, {"x-api-key": ""})
+        live_exa = sorted(tool["name"] for tool in exa_tools)
         findings.extend(compare_live_exa(parse_qs(urlparse(exa_url).query).get("tools", [""])[0].split(","), live_exa))
+        findings.extend(compare_exa_params(exa_tools))
         tavily_url = config["tavily"]["url"]
         tavily_live = mcp_tools(fetch, tavily_url, {"X-Tavily-Access-Mode": "keyless"})
         findings.extend(compare_tavily(tavily_live, snapshot.get("tavily_tools", [])))

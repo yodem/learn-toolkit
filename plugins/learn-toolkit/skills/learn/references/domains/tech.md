@@ -27,7 +27,7 @@ first two intents in order.
    `--include-domains reddit.com,news.ycombinator.com,stackoverflow.com --time-range year`.
 2. **exa** — code examples with `web_search_exa`, `web_search_advanced_exa` with
    `includeDomains: ["github.com"]` and a query describing the ideal repository or README,
-   and `category: "personal site"` for practitioner write-ups.
+   and a query describing a personal essay or practitioner write-up.
 3. **firecrawl** — keyless Firecrawl `firecrawl_search` (at most 2 queries) plus
    `firecrawl_scrape` for up to 3 of its own results, favouring JS-heavy pages and public
    PDFs; see `../firecrawl.md`.

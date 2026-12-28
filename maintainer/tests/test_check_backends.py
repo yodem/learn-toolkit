@@ -132,6 +132,96 @@ class ReviewFixes(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0, result.stdout)
             self.assertIn("deprecated Exa category `github`", result.stdout)
 
+    def _lint_with(self, extra):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            plugin = pathlib.Path(temp_dir) / "plugin"
+            shutil.copytree(ROOT, plugin)
+            tech = plugin / "skills" / "learn" / "references" / "domains" / "tech.md"
+            with tech.open("a", encoding="utf-8") as stream:
+                stream.write("\n" + extra + "\n")
+            return subprocess.run(["/bin/bash", str(plugin / "scripts" / "lint-skill.sh")],
+                                  capture_output=True, text=True, check=False)
+
+    def test_lint_flags_removed_exa_options(self):
+        for extra, name in (('Search with `category: "publication"`.', "category"),
+                            ('Search with "category": "personal site".', "category"),
+                            ("Set category=news on the call.", "category"),
+                            ("Pass the `category` argument.", "category"),
+                            ("Set `subpages: 3` on the call.", "subpages"),
+                            ('Set subpageTarget to "docs".', "subpageTarget"),
+                            ("Add `additionalQueries` for variants.", "additionalQueries")):
+            with self.subTest(extra=extra):
+                result = self._lint_with(extra)
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertIn(f"removed Exa option `{name}`", result.stdout)
+
+    def test_lint_allows_prohibitions_and_other_categories(self):
+        result = self._lint_with("Never pass `category`, `subpages`, `subpageTarget` or `additionalQueries`.\n\n"
+                                 "Call `batch_web_search` with `categories: it`.\n\ncategories=general")
+        self.assertEqual(result.returncode, 0, result.stdout)
+
+
+class ExaParams(unittest.TestCase):
+    """The options the skill passes, compared with the live tools/list input schemas."""
+
+    @staticmethod
+    def _run(edit=lambda tools: None):
+        tools = [{"name": name, "inputSchema": {"properties": {option: {} for option in options}}}
+                 for name, options in cb.EXA_PARAMS.items()]
+        edit(tools)
+
+        def fetch(url, headers=None, body=None):
+            if url == cb.EXA_REGISTRY:
+                return 200, REG, {}
+            if body:
+                request = json.loads(body)
+                listed = tools if "mcp.exa.ai" in url else [{"name": "tavily_search"}, {"name": "tavily_extract"}]
+                result = {"tools": listed} if request["method"] == "tools/list" else {}
+                return 200, json.dumps({"jsonrpc": "2.0", "id": request["id"], "result": result}), {}
+            for package_url, path in cb.PACKAGES.values():
+                if url == package_url:
+                    value = "1.0.0"
+                    for key in reversed(path):
+                        value = {key: value}
+                    return 200, json.dumps(value), {}
+            return 200, "", {}
+
+        return cb.run(fetch=fetch)
+
+    @staticmethod
+    def _params(report):
+        return [item for item in report["findings"] if item["check"] == "exa-params"]
+
+    def test_all_options_present_gives_no_finding(self):
+        report = self._run()
+        self.assertNotEqual(cb.exit_code(report), 3, report["findings"])
+        self.assertEqual(self._params(report), [])
+
+    def test_removed_option_is_breaking(self):
+        def drop(tools):
+            next(t for t in tools if t["name"] == "web_search_advanced_exa")["inputSchema"]["properties"].pop("type")
+        report = self._run(drop)
+        findings = self._params(report)
+        self.assertEqual([item["severity"] for item in findings], ["breaking"])
+        self.assertIn("web_search_advanced_exa", findings[0]["detail"])
+        self.assertIn("`type`", findings[0]["detail"])
+        self.assertEqual(cb.exit_code(report), 1)
+
+    def test_missing_schema_is_probe_error(self):
+        def strip(tools):
+            del tools[0]["inputSchema"]
+        report = self._run(strip)
+        self.assertEqual(cb.exit_code(report), 3, report["findings"])
+        self.assertIn("inputSchema", report["findings"][0]["detail"])
+
+    def test_every_listed_option_is_in_the_reference_docs(self):
+        references = ROOT / "skills" / "learn" / "references"
+        docs = "\n".join(path.read_text(encoding="utf-8") for path in sorted(references.rglob("*.md")))
+        for tool, options in cb.EXA_PARAMS.items():
+            for option in options:
+                with self.subTest(tool=tool, option=option):
+                    self.assertRegex(docs, rf"(?<![A-Za-z]){option}(?![A-Za-z])")
+
 
 if __name__ == "__main__":
     unittest.main()

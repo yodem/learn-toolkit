@@ -133,12 +133,12 @@ zero available search backends (Tavily, Exa, Firecrawl and web-research all miss
 |------|-----|
 | `web_search_exa` | Quick broad searches and code examples |
 | `web_fetch_exa` | Fetch selected source pages with a character limit |
-| `web_search_advanced_exa` | Targeted search with categories, domain filters, date windows, and highlights |
+| `web_search_advanced_exa` | Targeted search with domain filters, date windows, and highlights |
 | `agent_run` | Optional deep research, only when `--deep` is passed; requires an Exa key |
 
 The former specialized Exa search tools and retired categories are no longer supported by this plugin. Search works keyless; Agent requires an Exa key.
 
-Since Exa 3.0 (Oct 2026) subagents pick an advanced-search `type`: `lite` for cheap triage, `auto` when a call needs a parameter Lite rejects (`additionalQueries`, `subpages`, summaries, `maxAgeHours`). The legacy `fast` and `instant` types are not used.
+Since Exa 3.0 (Oct 2026) subagents pick an advanced-search `type`: `lite` for cheap triage, `auto` when a call needs a parameter Lite rejects (summaries, `maxAgeHours`). The legacy `fast` and `instant` types are not used. The kind of page goes in the query wording; the removed or deprecated options `category`, `subpages` and `additionalQueries` must not be passed.
 
 ### Deep research (`--deep`)
 
@@ -281,7 +281,7 @@ hit.
 ```
 learn-toolkit/                                 # Plugin root (plugins/learn-toolkit/)
 ├── .claude-plugin/
-│   └── plugin.json                            # Plugin manifest (name, version 2.6.1)
+│   └── plugin.json                            # Plugin manifest (name, version 2.6.2)
 ├── .mcp.json                                   # MCP servers (tavily, exa, exa-agent, firecrawl, web-research); keys from userConfig
 ├── hooks/
 │   ├── hooks.json

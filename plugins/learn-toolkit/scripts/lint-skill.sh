@@ -621,6 +621,13 @@ TOOLS = ("get_code_context_exa", "company_research_exa", "people_search_exa",
          "linkedin_search_exa", "deep_search_exa", "crawling_exa",
          "deep_researcher_start", "deep_researcher_check")
 CATEGORIES = ("github", "pdf", "tweet", "linkedin", "research paper")
+# Exa options that must not be passed: `category: x` / "category": "x" / category=x,
+# `category` in backticks, or "category argument". The plural `categories`
+# belongs to the web-research server and does not match.
+REMOVED_OPTION_RE = re.compile(
+    r'\b(subpages|subpageTarget|additionalQueries)\b'
+    r'|\b(category)\b(?=["\'`]?\s*[:=]|\s+(?:argument|parameter|filter)\b)'
+    r'|`(category)`')
 PROHIBITION_RE = re.compile(r'\b(?:never|no\s+longer|not|deprecated|removed)\b', re.IGNORECASE)
 
 
@@ -681,8 +688,8 @@ for dirpath, dirnames, filenames in os.walk(root):
         except (OSError, UnicodeDecodeError):
             continue
         has_tool = any(tool in text for tool in TOOLS)
-        has_category = fname.endswith(".md") and re.search(r'category', text, re.I)
-        if not has_tool and not has_category:
+        has_option = fname.endswith(".md") and re.search(r'category|subpage|additionalQueries', text, re.I)
+        if not has_tool and not has_option:
             continue
         lines = text.splitlines()
         is_md = fname.endswith(".md")
@@ -703,6 +710,21 @@ for dirpath, dirnames, filenames in os.walk(root):
                         f"wording (never/not/no longer/deprecated/removed) in "
                         f"{'its paragraph' if is_md else 'that line'}"
                     )
+        if is_md:
+            # SKILL.md frontmatter has its own `category:` key, which is not an Exa option.
+            body_start = 0
+            if lines and lines[0].strip() == "---":
+                body_start = next((i for i, l in enumerate(lines[1:], 2) if l.strip() == "---"), 0)
+            for i, line in enumerate(lines, 1):
+                if i <= body_start or PROHIBITION_RE.search(line_to_para.get(i, line)):
+                    continue
+                for match in REMOVED_OPTION_RE.finditer(line):
+                    option = next(group for group in match.groups() if group)
+                    # The retired categories get their own message below.
+                    value = line[match.end():].lstrip(' "\'`:=')
+                    if option == "category" and value.lower().startswith(CATEGORIES):
+                        continue
+                    findings.append(f"{full}:{i}: removed Exa option `{option}` without prohibition wording")
         if fname.endswith(".md"):
             for category in CATEGORIES:
                 for match in re.finditer(r'["\']?category["\']?\s*[:=]\s*["\']?' + re.escape(category) + r'\b', text, re.I):
