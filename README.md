@@ -61,7 +61,7 @@ learn-toolkit/                                  # Repository root — marketplac
 ├── CLAUDE.md                                   # AI-assistant install guide; imports AGENTS.md
 ├── AGENTS.md                                   # Rules for agents working in this repo
 ├── LICENSE
-├── .claude/                                    # Repo deny rules + Stop hook that runs the tests
+├── .claude/                                    # Repo deny rules
 ├── .github/workflows/ci.yml                    # CI: maintainer tests on PRs and main
 ├── maintainer/                                 # Backend drift checker + tests (not shipped)
 ├── infra/web-research/                         # Optional self-hosted web-research server
