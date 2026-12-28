@@ -8,7 +8,7 @@ Install guidance for end users lives in `CLAUDE.md` and `plugins/learn-toolkit/r
 - `scripts/verify` runs lint, tests and (no) build; `scripts/verify --fast` skips the build. One final line: `verify: PASS` or `verify: FAIL <stage>`. CI (`.github/workflows/verify.yml`) and the pre-commit hook (`scripts/install-hooks.sh` sets `core.hooksPath`) run it.
 
 - `bash plugins/learn-toolkit/scripts/lint-skill.sh` — 13 static checks on the skill, its references and `.mcp.json`. Required after any change under `plugins/learn-toolkit/`.
-- `python3 -m unittest discover -s maintainer/tests` — maintainer tests. CI (`.github/workflows/ci.yml`) runs them on every PR and push to `main`; the Claude Code Stop hook in `.claude/` runs them when the tree is dirty.
+- `python3 -m unittest discover -s maintainer/tests` — maintainer tests. CI (`.github/workflows/ci.yml`) runs them on every PR and push to `main`.
 - `claude plugin validate plugins/learn-toolkit` — manifest, hooks and MCP config.
 - `python3 maintainer/check-backends.py --offline` — static drift checks; drop `--offline` to compare against live Exa/Tavily.
 - Clean install into a throwaway config (call the binary, `whence -p claude`, if `claude` is a shell function). With no keys, Exa and Firecrawl connect, Tavily is rejected, Exa Agent needs auth and web-research is unset:
