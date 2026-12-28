@@ -284,7 +284,7 @@ class FindingIdTests(unittest.TestCase):
                 cb.SNAPSHOT = original
 
     def _assert_contract(self, report):
-        self.assertLessEqual(set(report), {"status", "findings", "snapshot"})
+        self.assertEqual(set(report), {"status", "findings", "snapshot"})
         ids = [f.get("id") for f in report["findings"]]
         self.assertEqual(len(ids), len(set(ids)), ids)
         for f in report["findings"]:
@@ -348,11 +348,106 @@ class FindingIdTests(unittest.TestCase):
         self.assertIn("more", one)
         self.assertNotEqual(one, two)
 
+    def test_live_list_detail_names_both_sides(self):
+        one = cb.compare_live_exa(["b_exa", "a_exa", "same"], ["same", "z_exa", "y_exa"])[0]
+        self.assertEqual(one["id"], "break:exa:live-list")
+        self.assertRegex(one["detail"], r"configured and not live \(2\): a_exa, b_exa \[.*live and not configured \(2\): y_exa, z_exa \[")
+        two = cb.compare_live_exa(["b_exa", "a_exa", "same"], ["same", "z_exa", "x_exa"])[0]
+        self.assertNotEqual(one["detail"], two["detail"])
+
+    def test_long_live_list_is_shortened_and_still_tells_sets_apart(self):
+        configured = [f"c{number:03}_{'x' * 100}" for number in range(60)]
+        live = [f"l{number:03}_{'x' * 100}" for number in range(60)]
+        one = cb.compare_live_exa(configured, live)[0]["detail"]
+        two = cb.compare_live_exa(configured, live[:-1] + ["zzz"])[0]["detail"]
+        self.assertLess(len(one), 1999)
+        self.assertTrue(one.endswith("]"), one)
+        self.assertIn("live and not configured (60)", one)
+        self.assertNotEqual(one, two)
+
+    def test_long_version_values_still_tell_changes_apart(self):
+        head = "1" * 2500
+        for old, one, two in ((head, "2" * 100 + "a", "2" * 100 + "b"), ("1.0", head + "a", head + "b")):
+            first = cb.compare_versions({"exa-py": old}, {"exa-py": one})[0]
+            second = cb.compare_versions({"exa-py": old}, {"exa-py": two})[0]
+            self.assertNotEqual(first["detail"], second["detail"])
+            self.assertRegex(first["detail"], r" \[full [0-9a-f]{12}\]$")
+        changed_old = cb.compare_versions({"exa-py": head + "a"}, {"exa-py": "2.0"})[0]
+        other_old = cb.compare_versions({"exa-py": head + "b"}, {"exa-py": "2.0"})[0]
+        self.assertNotEqual(changed_old["detail"], other_old["detail"])
+        self.assertEqual(cb.compare_versions({"exa-py": "1.0"}, {"exa-py": "2.0"})[0]["detail"], "exa-py: 1.0 → 2.0")
+
     def test_error_report_is_valid_and_exits_3(self):
         report = self._run(fail="network\n\x1bdown " + "x" * 5000)
         self._assert_contract(report)
         self.assertEqual((report["status"], cb.exit_code(report)), ("error", 3))
         self.assertEqual(list(self._by_id(report)), ["break:probe"])
+
+class CiGate(unittest.TestCase):
+    """The script of the `gate` job in ci.yml, run with planted job results."""
+
+    ACTIONS = ("opened", "synchronize", "reopened", "edited", "labeled", "unlabeled")
+    LABEL_SKIPS = ("opened", "labeled", "unlabeled")  # the label job's own `if` skips these
+    JOBS = ("ci", "test-integrity-label", "test-integrity-list", "test-integrity")
+
+    @classmethod
+    def setUpClass(cls):
+        text = (MAINT.parent / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        job = text.split("\n  gate:\n", 1)[1]
+        env_block, run_block = job.split("        env:\n", 1)[1].split("        run: |\n", 1)
+        cls.env = dict(line.strip().split(": ", 1) for line in env_block.splitlines())
+        lines = []
+        for line in run_block.splitlines():
+            if line and not line.startswith(" " * 10):
+                break
+            lines.append(line[10:])
+        cls.script = "\n".join(lines)
+
+    def _gate(self, event, action, **results):
+        planted = {"github.event_name": event, "github.event.action": action}
+        planted.update({f"needs.{job}.result": results.get(job, "success") for job in self.JOBS})
+        env = {"PATH": os.environ["PATH"]}
+        env.update({key: planted[value.strip("${} ")] for key, value in self.env.items()})
+        return subprocess.run(["bash", "-c", self.script], capture_output=True, text=True, env=env).returncode
+
+    def _events(self):
+        return [("push", "")] + [("pull_request", action) for action in self.ACTIONS]
+
+    def test_script_has_no_interpolation(self):
+        self.assertNotIn("${{", self.script)
+
+    def test_all_success_passes(self):
+        for event, action in self._events():
+            with self.subTest(event=event, action=action):
+                self.assertEqual(self._gate(event, action), 0)
+
+    def test_label_skip_only_where_its_condition_skips(self):
+        for event, action in self._events():
+            with self.subTest(event=event, action=action):
+                expected = 0 if event == "push" or action in self.LABEL_SKIPS else 1
+                self.assertEqual(self._gate(event, action, **{"test-integrity-label": "skipped"}), expected)
+
+    def test_other_skips_only_on_push(self):
+        for event, action in self._events():
+            for job in ("test-integrity-list", "test-integrity"):
+                with self.subTest(event=event, action=action, job=job):
+                    self.assertEqual(self._gate(event, action, **{job: "skipped"}), 0 if event == "push" else 1)
+            with self.subTest(event=event, action=action, job="ci"):
+                self.assertEqual(self._gate(event, action, ci="skipped"), 1)
+
+    def test_failed_cancelled_or_empty_never_passes(self):
+        for event, action in self._events():
+            for job in self.JOBS:
+                for result in ("failure", "cancelled", ""):
+                    with self.subTest(event=event, action=action, job=job, result=result):
+                        self.assertEqual(self._gate(event, action, **{job: result}), 1)
+
+    def test_unknown_event_or_action_accepts_no_skip(self):
+        for event, action in (("workflow_dispatch", ""), ("workflow_dispatch", "opened"), ("", ""),
+                              ("pull_request", ""), ("pull_request", "closed"), ("pull_request", "open")):
+            for job in self.JOBS:
+                with self.subTest(event=event, action=action, job=job):
+                    self.assertEqual(self._gate(event, action, **{job: "skipped"}), 1)
 
 
 if __name__ == "__main__":

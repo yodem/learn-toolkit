@@ -170,33 +170,49 @@ def compare_tavily(live, snapshot_list):
 
 
 def compare_live_exa(configured, live):
-    if set(configured) == set(live):
+    configured, live = set(configured), set(live)
+    if configured == live:
         return []
-    return [_breaking("exa:live-list", "exa-live-tools", "live Exa tools/list differs from configured tools=")]
+    # 800 characters of names each, so both lists and their hashes fit in one detail.
+    detail = "; ".join((_name_list("configured and not live", sorted(configured - live), 800),
+                        _name_list("live and not configured", sorted(live - configured), 800)))
+    return [_breaking("exa:live-list", "exa-live-tools", f"live Exa tools/list differs from configured tools=: {detail}")]
 
 
 def compare_versions(old, new):
-    return [_finding(f"version:{name}", "info", "version", "versions", f"{name}: {old.get(name, 'unknown')} → {version}",
-                     old=_plain(old.get(name, "unknown"), 100), new=_plain(version, 100))
-            for name, version in sorted(new.items()) if old.get(name) != version]
+    findings = []
+    for name, version in sorted(new.items()):
+        if old.get(name) == version:
+            continue
+        before, after = str(old.get(name, "unknown")), str(version)
+        short_before, short_after = _plain(before, 100), _plain(after, 100)
+        detail = f"{name}: {short_before} → {short_after}"
+        if len(before) > 100 or len(after) > 100:  # the hash keeps two changes with one shortened text apart
+            detail += f" [full {_digest([before, after])}]"
+        findings.append(_finding(f"version:{name}", "info", "version", "versions", detail,
+                                 old=short_before, new=short_after))
+    return findings
 
 
-def _page_list(label, pages):
-    """The count, as many pages as fit, and a hash of the full list, so a changed set always changes the text."""
-    digest = hashlib.sha256("\n".join(pages).encode("utf-8", "replace")).hexdigest()[:12]
+def _digest(values):
+    return hashlib.sha256("\n".join(values).encode("utf-8", "replace")).hexdigest()[:12]
+
+
+def _name_list(label, names, limit=1800):
+    """The count, as many names as fit, and a hash of the full list, so a changed set always changes the text."""
     shown = []
-    for page in pages[:20]:
-        if len(", ".join(shown + [page])) > 1800:
+    for name in names[:20]:
+        if len(", ".join(shown + [name])) > limit:
             break
-        shown.append(page)
-    more = f" and {len(pages) - len(shown)} more" if len(shown) < len(pages) else ""
-    return f"{label} ({len(pages)}): {', '.join(shown)}{more} [list {digest}]"
+        shown.append(name)
+    more = f" and {len(names) - len(shown)} more" if len(shown) < len(names) else ""
+    return f"{label} ({len(names)}): {', '.join(shown)}{more} [list {_digest(names)}]"
 
 
 def compare_docs(site, old_links, new_links):
     changes = {"added": sorted(set(new_links) - set(old_links)), "removed": sorted(set(old_links) - set(new_links))}
     return [_finding(f"docs-page:{site}:{change}", "info", "docs-page", "docs",
-                     _page_list(f"{site.capitalize()} docs pages {change}", pages))
+                     _name_list(f"{site.capitalize()} docs pages {change}", pages))
             for change, pages in changes.items() if pages]
 
 
