@@ -10,6 +10,15 @@
             "statusMessage": "Validating learn-toolkit output structure..."
           }
         ]
+      },
+      {
+        "matcher": "mcp__plugin_learn-toolkit_(tavily|exa|firecrawl|web-research)__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/limit-search.py"
+          }
+        ]
       }
     ],
     "Stop": [
@@ -20,6 +29,28 @@
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/verify-artifacts.sh",
             "statusMessage": "Verifying learn-toolkit artifacts were generated..."
+          }
+        ]
+      }
+    ],
+    "UserPromptExpansion": [
+      {
+        "matcher": "^(learn-toolkit:)?learn$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/limit-search.py"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Skill|mcp__plugin_learn-toolkit_(tavily|exa|firecrawl|web-research)__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/limit-search.py"
           }
         ]
       }

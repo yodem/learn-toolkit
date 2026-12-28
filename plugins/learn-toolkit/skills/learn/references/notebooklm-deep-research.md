@@ -19,11 +19,9 @@ Never write a server prefix in a call.
 ## 1. Create the notebook early
 
 Call `notebook_create` with title `[Topic] - Core Learning`. Phase 3 reuses it, so
-record it at once. Use the `Write` tool to create the state file
-`/tmp/learn-workflow-state-<topic-slug>.json` with the five required keys (`topic`,
-`domain`, `notebooks`, `total_sources`, `local_path`), `candlekeep`, `deep_run_id`,
-`notebooklm_research: []`, and `gemini_research: []`. Put the notebook in `notebooks[]` as
-`{"id","name","url","source_count":0}`. Phase 2 updates this file instead of replacing it.
+record it at once. Phase 0.5 made the state file. Add the
+notebook with `state.py set <topic-slug> <patch.json>`; the patch file holds `notebooks`, a list of
+`{"id","name","url","source_count":0}`.
 
 ## 2. Three scoped questions
 

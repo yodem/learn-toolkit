@@ -92,10 +92,8 @@ list, for Phase 2. Never paste the full report into context.
 
 Record each run in the state key `gemini_research`, a list of
 `{"n","chat_url","status","local_path","source_id"}`. Use `null` for fields that do not
-exist yet. If the state file `/tmp/learn-workflow-state-<topic-slug>.json` does not exist
-yet, create it with the `Write` tool (the five required keys `topic`, `domain`, `notebooks`,
-`total_sources`, `local_path`, plus `candlekeep`, `deep_run_id`, `notebooklm_research`,
-`gemini_research`). If it exists, Read it and update only the keys this lane changes.
+exist yet. Phase 0.5 made the state file; update only the keys this lane changes, with
+`state.py set <topic-slug> <patch.json>`.
 
 ## 10. Failures
 

@@ -1,6 +1,6 @@
 # Tavily CLI and Exa subagent rules
 
-Loaded by SKILL.md Phase 1: paste these two bullets into the prompt of every Tavily CLI or Exa subagent.
+Loaded by SKILL.md Phase 1: paste into the prompt of every Tavily (MCP or CLI) or Exa subagent.
 
 - Tavily CLI subagents first run `mktemp -d` in its own Bash call and keep the printed
   path as `OUT=<printed path>` (shell variables do not survive between tool calls, so paste the literal
@@ -28,3 +28,14 @@ Loaded by SKILL.md Phase 1: paste these two bullets into the prompt of every Tav
   financial report. Put recency in query wording; use published-date filters only for
   explicit windows and `maxAgeHours` only when a fresh crawl is needed. Rewrite GitHub
   `/blob/<ref>/` URLs to `raw.githubusercontent.com/<o>/<r>/<ref>/<path>` before fetching.
+
+Limits on what one search may give back (paste these with the bullet for the lane):
+
+- Tavily through MCP: `tavily_search` with `max_results` 5 or less, at most 4 searches, then
+  `tavily_extract` on at most 3 pages.
+- Regular Exa search (`web_search_exa`): `numResults` 5 or less, at most 2 calls. Advanced
+  search also takes `numResults` 5 or less; fetches take `maxCharacters` 4000 or less.
+- A plugin hook enforces these sizes during a run, with a budget of 40 MCP search and fetch
+  calls and 400,000 returned characters, 30,000 per response (55,000 for a page batch). When it refuses a call or cuts a
+  response, name what was left out in the digest, and keep the source URLs. A cut
+  response keeps its last 1,000 characters; the note above them says where to read on.

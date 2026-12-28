@@ -19,6 +19,34 @@ Exit codes: `0` clean, `1` breaking drift, `2` informational drift, `3` a probe 
 
 Tests: `python3 -m unittest discover -s maintainer/tests`. CI runs them on every PR and push to `main`.
 
+## Search limit: full against shortened results
+
+Run 2026-12-24, to check the per-response cap of `hooks/limit-search.py` before release.
+
+Method: 5 recorded search results of public technical subjects, each 25,000 to 29,000
+characters (3 `web_search_exa`, 1 `web_search_advanced_exa`, 1 `batch_web_search`). For each,
+Sonnet 5.6 listed 10 facts from the full result before any answer was written. Haiku 5.5 then
+answered the recorded query once from the full result and once from the result as the hook cut
+it, with no tools and no settings. Sonnet 5.6 marked which facts each answer states, without
+being told which arm it was. Cost is the list price Claude Code reported for the Haiku answer.
+
+| Case | Full: characters, facts, USD | Cut at 20,000: characters, facts, USD |
+|---|---|---|
+| 1 | 28,638, 10, 0.0034 | 20,829, 10, 0.0032 |
+| 2 | 28,323, 6, 0.0053 | 20,450, 5, 0.0038 |
+| 3 | 27,345, 10, 0.0057 | 20,286, 9, 0.0052 |
+| 4 | 25,240, 6, 0.0061 | 21,111, 7, 0.0058 |
+| 5 | 26,357, 9, 0.0036 | 20,246, 9, 0.0028 |
+| Total | 41 of 50, 0.0241 | 40 of 50, 0.0207 (14% less) |
+
+The cut lost facts in two cases, so the cap was raised from 20,000 to 30,000 characters.
+
+Limits of this check: one answer per arm, so a difference of one fact may be chance. At 30,000
+none of these 5 results is cut, so they say nothing about what the new cap loses, and on
+results of this size it saves nothing. The cost of one answer leaves out the later turns that
+read the same result again.
+The count limits (results, URLs and calls) were not compared: only the character cap was.
+
 ## Lane doctor
 
 `python3 maintainer/check-lanes.py --seat personal|work` finds the learn-toolkit version that
