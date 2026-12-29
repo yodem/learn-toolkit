@@ -12,13 +12,15 @@ Loaded by SKILL.md when the argument or the expected output is ambiguous.
    Announces `Domain: tech (inferred) — official docs, source repos, practitioner
    discussion. Override with --domain.` Language resolves to `en`.
 3. Phase 0.5 also announces `Web lanes: 2 (default) — tavily, exa, plus web-research.`
+   No research folder is saved yet, so it asks once where to keep research; the user takes
+   `~/Documents/learn-research`, which is saved for later runs.
    Phase 1 dispatches `tavily`, `exa`, `library` and `web` from `domains/tech.md` in one
    message.
 4. Phase 2: merges digests, ranks official docs > repos > library > discussion, writes
    the synthesis (Basics: what a router is and why the App Router replaced pages;
    Advanced: server components, caching, pitfalls; Related research), saves state file
    with `"domain":"tech"`.
-5. Phase 2.5: saves to `~/dev/learn-research/learn-nextjs-app-router/`.
+5. Phase 2.5: saves to `~/Documents/learn-research/learn-nextjs-app-router/`.
 6. Phase 3-5: creates notebook, generates 5 artifacts in `en`.
 7. Phase 6a: ASCII diagram of how a URL maps to folders in the App Router. Phase 6b:
    learning page published as an Artifact — basics of file-based routing first, then

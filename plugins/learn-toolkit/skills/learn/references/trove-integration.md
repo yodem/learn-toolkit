@@ -149,12 +149,12 @@ Max 3 items = negligible impact on the 100-source limit.
 
 ## Local Files
 
-Always save research to `$HOME/dev/learn-research/learn-<topic-slug>/`. **Never
+Always save research to `$OUT` (the `local_path` that `init` prints). **Never
 `/tmp`** — `/tmp` is not durable across reboots and is not the canonical research output
 location for this workflow.
 
 ```
-$HOME/dev/learn-research/learn-<topic-slug>/
+$OUT/
   README.md              — index with TOC, metadata, date
   research-summary.md    — the synthesis, basics first
   sources/

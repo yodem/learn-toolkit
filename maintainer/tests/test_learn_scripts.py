@@ -52,6 +52,11 @@ class Run(unittest.TestCase):
         self.env = dict(os.environ, HOME=tmp.name, LEARN_STATE_DIR=str(self.states))
         self.folder = self.home / "dev/learn-research" / f"learn-{SLUG}"
         self.file = self.states / f"learn-workflow-state-{SLUG}.json"
+        self.env.pop("XDG_CONFIG_HOME", None)
+        self.config = self.home / ".config/learn-toolkit/config.json"
+        self.folder.parent.mkdir(parents=True)
+        self.config.parent.mkdir(parents=True)
+        self.config.write_text(json.dumps({"research_root": str(self.folder.parent)}))
 
     def state(self, *args, stdin="", ok=True):
         done = subprocess.run([sys.executable, str(SCRIPTS / "state.py"), *args], input=stdin,
@@ -301,6 +306,185 @@ class StateFileTest(Run):
         self.assertEqual([row[0] for row in rows], ["folder", "learn-other", f"learn-{SLUG}"])
         self.assertEqual(rows[2][2], "book-9")
         self.assertEqual((self.folder / "trove-book-id.txt").read_text(), "book-9\n")
+
+
+class FolderChoiceTest(Run):
+    """Where research is kept: asked once, saved, and never made without a choice."""
+
+    def setUp(self):
+        super().setUp()
+        shutil.rmtree(self.home / ".config")
+        shutil.rmtree(self.home / "dev")
+        self.earlier = self.folder.parent
+        self.notes = self.home / "my notes"
+
+    def everything(self):
+        return {str(p.relative_to(self.home)): p.read_bytes() if p.is_file() else None
+                for p in self.home.rglob("*")}
+
+    def root(self, *args):
+        return json.loads(self.state("root", *args))
+
+    def saved(self):
+        return json.loads(self.config.read_text(encoding="utf-8"))["research_root"]
+
+    def old_research(self):
+        self.folder.mkdir(parents=True)
+        (self.folder / "research-summary.md").write_text("old\n")
+
+    def test_no_choice_changes_nothing(self):
+        suggested = str(self.home / "Documents/learn-research")
+        nothing = {"folder": None, "missing": None, "earlier": None, "suggested": suggested}
+        self.assertEqual(self.root(), nothing)
+        self.old_research()
+        self.file.write_text("{oops")
+        before = self.everything()
+        self.assertEqual(self.root(), dict(nothing, earlier=str(self.earlier)))
+        self.assertIn("root --set", self.state("init", "--domain", "tech", stdin=SUBJECT, ok=False))
+        self.assertIn("root --set", self.state("init", "--domain", "tech", "--new", stdin="Other", ok=False))
+        self.assertEqual(self.everything(), before)
+
+    def test_set_expands_the_home_and_takes_spaces(self):
+        found = self.root("--set", "~/my notes")
+        self.assertEqual((found["folder"], found["missing"]), (str(self.notes), None))
+        self.assertEqual(found, self.root())
+        self.assertEqual(self.saved(), str(self.notes))
+        self.assertEqual(list(self.notes.iterdir()), [])  # no test file stays
+        for subject, slug in ((SUBJECT, SLUG), ("Other", "other")):
+            self.assertEqual(self.init(subject=subject)["local_path"], f"{self.notes}/learn-{slug}/")
+        self.assertFalse((self.home / "dev").exists())
+
+    def test_set_refuses_and_keeps_the_choice(self):
+        self.root("--set", str(self.notes))
+        (self.home / "a file").write_text("mine\n")
+        before = self.everything()
+        for bad in ("relative/folder", "", "  ", "~no-such-user-here/x", str(self.home / "a file"),
+                    str(self.home / "a file/below")):
+            with self.subTest(bad=bad):
+                self.state("root", "--set", bad, ok=False)
+                self.assertEqual(self.everything(), before)
+
+    def test_set_refuses_a_folder_that_cannot_be_written(self):
+        self.root("--set", str(self.notes))
+        locked = self.home / "locked"
+        locked.mkdir(mode=0o500)
+        self.addCleanup(locked.chmod, 0o700)
+        self.state("root", "--set", str(locked), ok=False)
+        self.assertEqual(self.saved(), str(self.notes))
+        self.assertEqual(list(locked.iterdir()), [])
+
+    def test_the_config_file_follows_xdg(self):
+        self.env["XDG_CONFIG_HOME"] = str(self.home / "xdg")
+        self.root("--set", str(self.notes))
+        self.assertTrue((self.home / "xdg/learn-toolkit/config.json").is_file())
+        self.assertFalse(self.config.exists())
+        self.env["XDG_CONFIG_HOME"] = "  "
+        self.root("--set", str(self.notes))
+        self.assertEqual(self.saved(), str(self.notes))
+
+    def test_a_relative_xdg_config_home_is_ignored(self):
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.home)
+        self.env["XDG_CONFIG_HOME"] = "xdg"
+        self.root("--set", str(self.notes))
+        self.assertEqual(self.saved(), str(self.notes))
+        self.assertFalse((self.home / "xdg").exists())
+
+    def test_an_unreadable_config_is_no_choice(self):
+        self.config.parent.mkdir(parents=True)
+        for text in ("{oops", "[]", '{"research_root": 3}', '{"research_root": "relative"}'):
+            with self.subTest(text):
+                self.config.write_text(text)
+                done = subprocess.run([sys.executable, str(SCRIPTS / "state.py"), "root"], capture_output=True,
+                                      text=True, env=self.env)
+                self.assertEqual((done.returncode, json.loads(done.stdout)["folder"]), (0, None), done.stderr)
+                self.assertIn("note:", done.stderr)
+                self.assertIn("root --set", self.state("init", "--domain", "tech", stdin=SUBJECT, ok=False))
+                self.assertEqual(self.config.read_text(), text)
+        self.root("--set", str(self.notes))
+        self.assertEqual(self.saved(), str(self.notes))
+
+    def test_unattended_uses_earlier_research_and_saves_nothing(self):
+        (self.earlier / "learn-old").mkdir(parents=True)
+        found = self.init("--unattended")
+        self.assertEqual(found["local_path"], f"{self.folder}/")
+        self.assertFalse(self.config.exists())
+
+    def test_unattended_without_earlier_research_refuses(self):
+        for make in (lambda: None, lambda: self.earlier.mkdir(parents=True),
+                     lambda: (self.earlier / "learn-a-file").write_text("x")):
+            make()
+            before = self.everything()
+            self.assertIsNone(self.root()["earlier"])
+            told = self.state("init", "--domain", "tech", "--unattended", stdin=SUBJECT, ok=False)
+            self.assertIn("root --set", told)
+            self.assertEqual(self.everything(), before)
+
+    def test_a_missing_saved_folder_refuses(self):
+        self.root("--set", str(self.notes))
+        self.notes.rmdir()
+        self.old_research()
+        found = self.root()
+        self.assertEqual((found["folder"], found["missing"]), (None, str(self.notes)))
+        before = self.everything()
+        for flags in ((), ("--unattended",)):
+            told = self.state("init", "--domain", "tech", *flags, stdin=SUBJECT, ok=False)
+            self.assertIn("root --set", told)
+            self.assertIn(str(self.notes), told)
+            self.assertEqual(self.everything(), before)
+
+    def test_a_resumed_run_stays_where_it_is(self):
+        self.root("--set", str(self.notes))
+        first = self.init()["local_path"]
+        self.root("--set", str(self.home / "elsewhere"))
+        again = self.init()
+        self.assertEqual((again["resumed"], again["local_path"]), (True, first))
+        self.config.unlink()  # a resumed run needs no choice
+        self.assertEqual(self.init()["local_path"], first)
+
+    def test_a_new_run_leaves_the_folder_in_another_root_alone(self):
+        self.root("--set", str(self.notes))
+        self.init()
+        old = self.notes / f"learn-{SLUG}"
+        (old / "digests.json").write_text("[]")
+        self.state("index", SLUG)
+        other = self.home / "elsewhere"
+        self.root("--set", str(other))
+        kept = {p: p.read_bytes() for p in self.notes.rglob("*") if p.is_file()}
+        found = self.init("--new")
+        self.assertEqual((found["resumed"], found["old_folder"]), (False, str(old)))
+        self.assertIsNone(found["other_folder"])
+        self.assertEqual(found["local_path"], f"{other}/learn-{SLUG}/")
+        self.assertEqual({p: p.read_bytes() for p in self.notes.rglob("*") if p.is_file()}, kept)
+
+    def test_a_rename_is_reported_beside_the_folder_in_another_root(self):
+        self.root("--set", str(self.notes))
+        self.init()
+        first = self.notes / f"learn-{SLUG}"
+        (first / "digests.json").write_text("[1]")
+        other = self.home / "elsewhere"
+        self.root("--set", str(other))
+        self.init("--new")
+        second = other / f"learn-{SLUG}"
+        (second / "digests.json").write_text("[2]")
+        self.root("--set", str(self.notes))
+        found = self.init("--new")
+        renamed = Path(found["old_folder"])
+        self.assertEqual(renamed.parent, self.notes)
+        self.assertIn(".before-", renamed.name)
+        self.assertEqual((renamed / "digests.json").read_text(), "[1]")
+        self.assertEqual(found["other_folder"], str(second))
+        self.assertEqual((second / "digests.json").read_text(), "[2]")
+
+    def test_the_same_root_by_another_name_is_still_set_aside(self):
+        self.root("--set", str(self.notes))
+        self.init()
+        (self.notes / f"learn-{SLUG}/digests.json").write_text("[]")
+        (self.home / "link").symlink_to(self.notes)
+        self.root("--set", str(self.home / "link"))
+        found = self.init("--new")
+        self.assertIn(".before-", found["old_folder"])
+        self.assertTrue(Path(found["old_folder"], "digests.json").is_file())
 
 
 class StructureTest(unittest.TestCase):
@@ -640,7 +824,8 @@ class HookTest(unittest.TestCase):
     def test_summary(self):
         with tempfile.TemporaryDirectory() as home:
             folder = Path(home, "dev/learn-research/learn-x")
-            folder.mkdir(parents=True)
+            (folder / "sources").mkdir(parents=True)
+            (folder / "digests.json").write_text("[]")
             summary = folder / "research-summary.md"
             summary.write_text(SUMMARY, encoding="utf-8")
             self.assertEqual(self.hook(summary, home).returncode, 0)
@@ -648,6 +833,36 @@ class HookTest(unittest.TestCase):
             done = self.hook(summary, home)
             self.assertEqual(done.returncode, 2)
             self.assertIn("`## Basics` is missing", done.stderr)
+
+    def files(self, folder):
+        folder.mkdir(parents=True)
+        summary, readme = folder / "research-summary.md", folder / "README.md"
+        summary.write_text(SUMMARY.replace("## Basics", "## Start"), encoding="utf-8")
+        readme.write_text("no heading\n")
+        return summary, readme
+
+    def test_a_research_folder_in_any_place(self):
+        with tempfile.TemporaryDirectory() as home:
+            folder = Path(home, "my notes/learn-x")
+            written = self.files(folder)
+            (folder / "sources").mkdir()
+            (folder / "digests.json").write_text("[]")
+            for path in written:
+                self.assertEqual(self.hook(path, home).returncode, 2, path)
+
+    def test_an_unrelated_learn_folder_is_not_checked(self):
+        with tempfile.TemporaryDirectory() as home:
+            for name, made in (("code/learn-rust", None), ("dev/learn-research/learn-x", None),
+                               ("code/learn-go", "sources"), ("code/learn-c", "digests.json"),
+                               ("code/rust", "both")):
+                folder = Path(home, name)
+                written = self.files(folder)
+                if made in ("sources", "both"):
+                    (folder / "sources").mkdir()
+                if made in ("digests.json", "both"):
+                    (folder / "digests.json").write_text("[]")
+                for path in written:
+                    self.assertEqual(self.hook(path, home).returncode, 0, path)
 
     @unittest.skipUnless(shutil.which("jq"), "the hook reads state files with jq")
     def test_state_file_old_and_new(self):

@@ -7,7 +7,7 @@ NotebookLM learning package (podcast, infographic, mind map, flashcards, study g
 and offers to file the session into a Trove field-research book.
 
 ```
-/learn-toolkit:learn <subject> [--domain tech|philosophy|judaism] [--language <code>] [--no-notebook] [--deep[=low|medium|high|xhigh]] [--gemini[=N]]
+/learn-toolkit:learn <subject> [--domain tech|philosophy|judaism] [--language <code>] [--no-notebook] [--deep[=low|medium|high|xhigh]] [--gemini[=N]] [--out <folder>]
 ```
 
 ## Install
@@ -84,7 +84,7 @@ resolved domain's file in full before dispatching any research.
    defined, a mental model, a minimal example — no numbers or tables), **Advanced
    usage**, **Related research**.
 5. **Phase 2.5 — Save local files.** Always runs, regardless of what backends were
-   available. Output goes to `$HOME/dev/learn-research/learn-<topic-slug>/` —
+   available. Output goes to `learn-<topic-slug>/` in your [research folder](#output) —
    **`/tmp` is never used** for this durable output. A new run on a finished subject
    keeps the old folder under another name. **Phase 2.6** then checks every link and
    compares five claims with their sources.
@@ -148,7 +148,7 @@ Since Exa 3.0 (Oct 2026) subagents pick an advanced-search `type`: `lite` for ch
 
 **NotebookLM Deep Research.** When NotebookLM is set up and `--no-notebook` is not passed, NotebookLM runs its own web Deep Research on three scoped questions (core concepts, current best practices, open debates and failure modes). Jobs run one after another. Each report and its top 12 sources are imported into the topic notebook under the 98-source budget, and the report is read back as digests for synthesis. A failed or timed-out job is skipped and the run continues. See `skills/learn/references/notebooklm-deep-research.md`.
 
-**Gemini app Deep Research (`--gemini`, opt-in).** `--gemini` runs one Gemini app Deep Research report. `--gemini=N` runs up to N reports, with N at most 3. It drives the Gemini web app in your Chrome through Claude in Chrome. Needs Claude in Chrome connected and signed in to Gemini. Reports take up to 60 minutes each and run one at a time. Finished reports are saved under `~/dev/learn-research/learn-<topic-slug>/gemini-reports/` and added to the notebook as text sources. See `skills/learn/references/gemini-deep-research.md`.
+**Gemini app Deep Research (`--gemini`, opt-in).** `--gemini` runs one Gemini app Deep Research report. `--gemini=N` runs up to N reports, with N at most 3. It drives the Gemini web app in your Chrome through Claude in Chrome. Needs Claude in Chrome connected and signed in to Gemini. Reports take up to 60 minutes each and run one at a time. Finished reports are saved under `learn-<topic-slug>/gemini-reports/` in your research folder and added to the notebook as text sources. See `skills/learn/references/gemini-deep-research.md`.
 
 Account risk: Google Support has said that automating the Gemini app is not permitted. This lane drives your signed-in Google account. It is opt-in only and never runs without `--gemini`.
 
@@ -254,14 +254,25 @@ configuration, and Exa tool agreement across all configured Exa servers.
 
 # override the inferred/default language
 /learn-toolkit:learn Kafka event streaming --language en
+
+# choose or change the research folder (remembered)
+/learn-toolkit:learn Kafka event streaming --out "~/Documents/my research"
 ```
 
 ## Output
 
+The first run asks where to keep research, before any search. It suggests
+`~/Documents/learn-research`; if `~/dev/learn-research` already holds research, it offers to keep using
+that first. It asks once: the answer is saved in
+`${XDG_CONFIG_HOME:-~/.config}/learn-toolkit/config.json`, and `--out <folder>` sets or changes it.
+Old research is not moved, and an unfinished run goes on in the folder where it started. When nobody
+can answer and no folder is saved, the run uses `~/dev/learn-research` if it holds research, and
+otherwise stops before research.
+
 Research is always saved locally, regardless of which optional backends are available:
 
 ```
-$HOME/dev/learn-research/learn-<topic-slug>/
+<research-folder>/learn-<topic-slug>/
   README.md              — index with TOC, metadata, domain, date
   research-summary.md    — the synthesis, basics first
   sources/
@@ -281,7 +292,7 @@ hit.
 ```
 learn-toolkit/                                 # Plugin root (plugins/learn-toolkit/)
 ├── .claude-plugin/
-│   └── plugin.json                            # Plugin manifest (name, version 2.6.2)
+│   └── plugin.json                            # Plugin manifest (name, version 2.7.0)
 ├── .mcp.json                                   # MCP servers (tavily, exa, exa-agent, firecrawl, web-research); keys from userConfig
 ├── hooks/
 │   ├── hooks.json

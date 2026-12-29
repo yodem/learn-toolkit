@@ -1,0 +1,63 @@
+{
+ "title": "/learn asks once where to keep research",
+ "slug": "2026-12-29-learn-output-folder",
+ "stage": "Deciding",
+ "version": 1,
+ "versions": [
+  {
+   "n": 1,
+   "date": "2026-12-29",
+   "label": "first plan"
+  }
+ ],
+ "questions": [],
+ "defaults": [],
+ "headline": "The first run asks where research is kept, and later runs remember it.",
+ "plain": "No folder is created until the user has chosen one.",
+ "test": "A run with no saved folder asks before any search; the second run does not ask.",
+ "ships": "learn-toolkit 2.7.0",
+ "need": [
+  "One question, asked once",
+  "A saved folder choice",
+  "An --out flag to set or change it"
+ ],
+ "assumes": [
+  "init creates the folder today (facts.md)",
+  "Unattended runs cannot ask (facts.md)"
+ ],
+ "out": [
+  {
+   "item": "Moving old research",
+   "reason": "never move a user's files without a request",
+   "revisit_if": "users ask for it"
+  }
+ ],
+ "challenge": {
+  "does": "a saved choice, one question and one flag",
+  "alternatives": "only change the default path, which still creates a folder unasked",
+  "consequences": "init itself refuses to start a new run while no folder is chosen"
+ },
+ "history": [],
+ "steps": [
+  {
+   "n": 1,
+   "title": "Remember the folder",
+   "plain": "The script saves the choice and refuses to start without one."
+  },
+  {
+   "n": 2,
+   "title": "Ask",
+   "plain": "The skill asks before research."
+  },
+  {
+   "n": 3,
+   "title": "Release 2.7.0",
+   "plain": "Versions and setup texts."
+  },
+  {
+   "n": 4,
+   "title": "Whole check",
+   "plain": "All tests and a live run."
+  }
+ ]
+}

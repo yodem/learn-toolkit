@@ -87,7 +87,7 @@ After all sources added:
     "read_ids": [],
     "write_id": null
   },
-  "local_path": "$HOME/dev/learn-research/learn-<topic-slug>/"
+  "local_path": "<local_path>"
 }
 ```
 
