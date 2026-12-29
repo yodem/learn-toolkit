@@ -33,10 +33,11 @@ Today /learn creates `~/dev/learn-research` in the user's home without asking. A
 - Challenge: a saved choice, one question and one flag. Alternatives: only change the default path, which still creates a folder unasked. Consequences: the plan is wrong if the model starts a run without asking; so `init` itself refuses to start a new run while no folder is chosen.
 
 ## Changes
-- none yet
+- Step 1 was built by a Claude helper, not Codex: the configured Codex model was refused by the account. cause: new fact
+- `init` also prints `other_folder` when earlier runs lie in two folders. cause: plan fault
 
 ## Insights
-- none yet
+- A script that refuses to start without a choice protects the rule better than the skill's text alone.
 
 ## Assumptions
 - proven: the root is fixed in one function (plugins/learn-toolkit/skills/learn/scripts/state.py:47) and `init` creates the folder (plugins/learn-toolkit/skills/learn/scripts/state.py:228).
@@ -52,6 +53,8 @@ Today /learn creates `~/dev/learn-research` in the user's home without asking. A
 - Finding an unfinished run in an old folder when its state file is gone.
 - The default of `maintainer/research_index.py` (it takes a folder argument) and the state files in `/tmp`.
 - Notes in other repos that name `~/dev/learn-research`.
+
+scope-ok: docs/plans/2026-12-29-learn-output-folder/checklist.md the run's checklist, no task tool in this session
 
 ## Review focus
 - Any path on which a folder is created without a choice, resume after a change of folder, and paths with spaces or `~`.
