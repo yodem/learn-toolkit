@@ -197,7 +197,7 @@ LEARN_TOPIC_END
 It prints `slug` (this sets `$TOPIC_SLUG`), `local_path` and `next`. With `"resumed": true`, an earlier run
 of this subject stopped halfway: say so, name its `kept_flags`, and go on at `next`. When `init` refuses
 because the flags differ, say so; go on with the flags of that run, or add `--new` when the user
-wants the new ones. `old_folder` is an earlier run, left there: take nothing from it.
+wants the new ones. `old_folder` and `other_folder` are earlier runs: take nothing from them, tell the user where they are.
 `local_path` is `$OUT`; when a resumed run's lies outside the chosen folder, say where it goes on.
 
 ### Phase 1: Parallel Research Fan-Out

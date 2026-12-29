@@ -383,6 +383,14 @@ class FolderChoiceTest(Run):
         self.root("--set", str(self.notes))
         self.assertEqual(self.saved(), str(self.notes))
 
+    def test_a_relative_xdg_config_home_is_ignored(self):
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.home)
+        self.env["XDG_CONFIG_HOME"] = "xdg"
+        self.root("--set", str(self.notes))
+        self.assertEqual(self.saved(), str(self.notes))
+        self.assertFalse((self.home / "xdg").exists())
+
     def test_an_unreadable_config_is_no_choice(self):
         self.config.parent.mkdir(parents=True)
         for text in ("{oops", "[]", '{"research_root": 3}', '{"research_root": "relative"}'):
@@ -446,8 +454,28 @@ class FolderChoiceTest(Run):
         kept = {p: p.read_bytes() for p in self.notes.rglob("*") if p.is_file()}
         found = self.init("--new")
         self.assertEqual((found["resumed"], found["old_folder"]), (False, str(old)))
+        self.assertIsNone(found["other_folder"])
         self.assertEqual(found["local_path"], f"{other}/learn-{SLUG}/")
         self.assertEqual({p: p.read_bytes() for p in self.notes.rglob("*") if p.is_file()}, kept)
+
+    def test_a_rename_is_reported_beside_the_folder_in_another_root(self):
+        self.root("--set", str(self.notes))
+        self.init()
+        first = self.notes / f"learn-{SLUG}"
+        (first / "digests.json").write_text("[1]")
+        other = self.home / "elsewhere"
+        self.root("--set", str(other))
+        self.init("--new")
+        second = other / f"learn-{SLUG}"
+        (second / "digests.json").write_text("[2]")
+        self.root("--set", str(self.notes))
+        found = self.init("--new")
+        renamed = Path(found["old_folder"])
+        self.assertEqual(renamed.parent, self.notes)
+        self.assertIn(".before-", renamed.name)
+        self.assertEqual((renamed / "digests.json").read_text(), "[1]")
+        self.assertEqual(found["other_folder"], str(second))
+        self.assertEqual((second / "digests.json").read_text(), "[2]")
 
     def test_the_same_root_by_another_name_is_still_set_aside(self):
         self.root("--set", str(self.notes))

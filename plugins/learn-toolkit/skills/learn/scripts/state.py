@@ -49,7 +49,7 @@ def state_dir():
 
 def config_path():
     base = os.environ.get("XDG_CONFIG_HOME", "")
-    return (Path(base) if base.strip() else Path.home() / ".config") / "learn-toolkit" / "config.json"
+    return (Path(base) if os.path.isabs(base) else Path.home() / ".config") / "learn-toolkit" / "config.json"
 
 
 def saved_root():
@@ -270,7 +270,7 @@ def init(args, topic):
         if state["topic"].lower() != topic.lower():
             slug = f"{slug}-{hashlib.sha256(topic.encode()).hexdigest()[:6]}"
             state = load(slug) if state_path(slug).exists() else None
-    left_out, old_folder = [], None
+    left_out, old_folder, other_folder = [], None, None
     resumed = bool(state) and not state.get("finished") and not args.new
     if resumed:
         differ, left_out = compare_flags(args, state)
@@ -288,7 +288,10 @@ def init(args, topic):
         old_folder = set_aside(folder)
         # still there after set_aside: it lies in another root, and stays as it is
         if previous and holds_files(previous):
-            old_folder = str(previous)
+            if old_folder:
+                other_folder = str(previous)
+            else:
+                old_folder = str(previous)
         state = normalize({"topic": topic, "domain": args.domain, "notebooks": [], "total_sources": 0,
                            "local_path": f"{folder}/"})
     if not state["phases"]:  # new, or written by an older version
@@ -301,7 +304,8 @@ def init(args, topic):
             state["phases"]["3-5"] = "skipped: --no-notebook"
     Path(state["local_path"], "sources").mkdir(parents=True, exist_ok=True)
     save(slug, state)
-    report(slug, state, resumed=resumed, kept_flags=left_out, old_folder=old_folder)
+    report(slug, state, resumed=resumed, kept_flags=left_out, old_folder=old_folder,
+           other_folder=other_folder)
 
 
 def merge(state, patch):
