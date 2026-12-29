@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """Keep the state of one /learn run on disk, so an interrupted run goes on where it stopped.
 
-  state.py init --domain D [--language L] [--deep] [--gemini N] [--no-notebook] [--new] < subject
+  state.py root [--set PATH]      where research is kept; --set saves the folder
+  state.py init --domain D [--language L] [--deep] [--gemini N] [--no-notebook] [--new]
+                [--unattended] < subject
                                   goes on with an unfinished run and refuses flags that differ from
-                                  it; --new starts again. An old folder is kept under another name
+                                  it; --new starts again. An old folder is kept under another name.
+                                  A new run needs the saved folder; --unattended takes the earlier
+                                  ~/dev/learn-research when none is saved
   state.py status [SLUG]          what is done, what comes next (no slug: every run on disk)
   state.py set SLUG PATCH.json    merge keys; an empty value never replaces a filled one
   state.py done SLUG PHASE [--skipped WHY | --degraded WHY]   check the phase's files, record it
@@ -43,8 +47,67 @@ def state_dir():
     return Path(os.environ.get("LEARN_STATE_DIR", "/tmp"))
 
 
-def research_root():
-    return Path.home() / "dev" / "learn-research"
+def config_path():
+    base = os.environ.get("XDG_CONFIG_HOME", "")
+    return (Path(base) if base.strip() else Path.home() / ".config") / "learn-toolkit" / "config.json"
+
+
+def saved_root():
+    """The folder the user chose, whether it still exists or not. None when there is no choice."""
+    path = config_path()
+    try:
+        config = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(config, dict):
+            raise ValueError("not a JSON object")
+        value = config.get("research_root")
+        if value is not None and not (isinstance(value, str) and os.path.isabs(value)):
+            raise ValueError("research_root is not an absolute path")
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError) as error:
+        print(f"note: cannot read {path} ({error}); no research folder is chosen", file=sys.stderr)
+        return None
+    return Path(value) if value else None
+
+
+def earlier_root():
+    """The folder of versions before 2.7.0, when it holds research."""
+    old = Path.home() / "dev" / "learn-research"
+    return old if any(path.is_dir() for path in old.glob("learn-*")) else None
+
+
+def run_root(unattended):
+    """The folder for a new run. Never creates it."""
+    saved = saved_root()
+    if saved and saved.is_dir():
+        return saved
+    if not saved and unattended and earlier_root():
+        return earlier_root()
+    why = f"the saved research folder {saved} no longer exists" if saved else "no research folder is chosen"
+    raise StateError(f"{why}; choose one with: state.py root --set <folder>")
+
+
+def set_root(raw):
+    folder = Path(os.path.expanduser(raw))
+    if not raw.strip() or not folder.is_absolute():
+        raise StateError(f"give an absolute path or one that starts with ~, not {raw!r}")
+    if folder.exists() and not folder.is_dir():
+        raise StateError(f"{folder} is a file, not a folder")
+    folder.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryFile(dir=folder) as probe:  # gone when closed
+        probe.write(b"x")
+    config_path().parent.mkdir(parents=True, exist_ok=True)
+    write_atomic(config_path(), json.dumps({"research_root": str(folder)}, ensure_ascii=False) + "\n")
+
+
+def show_root():
+    saved, earlier = saved_root(), earlier_root()
+    there = bool(saved) and saved.is_dir()
+    print(json.dumps({"folder": str(saved) if there else None,
+                      "missing": str(saved) if saved and not there else None,
+                      "earlier": str(earlier) if earlier else None,
+                      "suggested": str(Path.home() / "Documents" / "learn-research")},
+                     ensure_ascii=False, indent=1))
 
 
 def state_path(slug):
@@ -145,9 +208,13 @@ def index_lines(root):
     return path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
 
 
+def holds_files(folder):
+    return folder.is_dir() and any(path.is_file() for path in folder.rglob("*"))
+
+
 def set_aside(folder):
     """Give the folder of an earlier run another name, in INDEX.tsv too. None when it holds no file."""
-    if not folder.is_dir() or not any(path.is_file() for path in folder.rglob("*")):
+    if not holds_files(folder):
         return None
     name = f"{folder.name}.before-{datetime.date.today().isoformat()}"
     free, count = folder.with_name(name), 1
@@ -192,14 +259,12 @@ def init(args, topic):
     slug = make_slug(topic)
     if not slug:
         raise StateError("the subject has no letters or digits")
-    path, state = state_path(slug), None
+    path, state, unreadable = state_path(slug), None, None
     if path.exists():
         try:
             state = load(slug)
         except StateError as error:
-            broken = path.with_name(path.name + ".broken")
-            os.replace(path, broken)
-            print(f"note: {error}; kept as {broken}, starting again", file=sys.stderr)
+            unreadable = error  # set aside only once the folder is settled
     if state and state["topic"] != topic and make_slug(state["topic"]) == slug:
         # "C" and "C++" give one slug; each needs its own file and folder
         if state["topic"].lower() != topic.lower():
@@ -214,9 +279,18 @@ def init(args, topic):
                              "by giving its flags, or add --new to start again; its folder is then kept under "
                              "another name")
     else:
-        old_folder = set_aside(research_root() / f"learn-{slug}")
+        folder = run_root(args.unattended) / f"learn-{slug}"
+        if unreadable:
+            broken = path.with_name(path.name + ".broken")
+            os.replace(path, broken)
+            print(f"note: {unreadable}; kept as {broken}, starting again", file=sys.stderr)
+        previous = Path(state["local_path"]) if state else None
+        old_folder = set_aside(folder)
+        # still there after set_aside: it lies in another root, and stays as it is
+        if previous and holds_files(previous):
+            old_folder = str(previous)
         state = normalize({"topic": topic, "domain": args.domain, "notebooks": [], "total_sources": 0,
-                           "local_path": f"{research_root() / ('learn-' + slug)}/"})
+                           "local_path": f"{folder}/"})
     if not state["phases"]:  # new, or written by an older version
         state["language"] = args.language or state.get("language") or ("en" if args.domain == "tech" else "he")
         state["options"] = {"deep": args.deep, "gemini": args.gemini, "no_notebook": args.no_notebook}
@@ -365,6 +439,7 @@ def status(slug):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("root").add_argument("--set", metavar="PATH")
     p = commands.add_parser("init")
     p.add_argument("--domain", required=True, choices=["tech", "philosophy", "judaism"])
     p.add_argument("--language")
@@ -372,6 +447,7 @@ def main(argv=None):
     p.add_argument("--gemini", type=int, choices=[1, 2, 3])
     p.add_argument("--no-notebook", action="store_true")
     p.add_argument("--new", action="store_true", help="start again although an unfinished run exists")
+    p.add_argument("--unattended", action="store_true", help="nobody can answer: use earlier research")
     commands.add_parser("status").add_argument("slug", nargs="?")
     for name in ("finish", "rollback"):
         commands.add_parser(name).add_argument("slug")
@@ -389,7 +465,11 @@ def main(argv=None):
     p.add_argument("--book", metavar="ID")
     args = parser.parse_args(argv)
     try:
-        if args.command == "init":
+        if args.command == "root":
+            if args.set is not None:
+                set_root(args.set)
+            show_root()
+        elif args.command == "init":
             init(args, sys.stdin.read())
         elif args.command == "status":
             status(args.slug)

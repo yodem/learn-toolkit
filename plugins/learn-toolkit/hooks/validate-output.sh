@@ -9,12 +9,14 @@ INPUT=$(cat)
 
 FILE_PATH=$(echo "$INPUT" | jq -r '.tool_input.file_path // .tool_input.path // ""' 2>/dev/null || true)
 
-RESEARCH_ROOT="$HOME/dev/learn-research"
-
 # Only validate learn-toolkit outputs: research files, or a topic-scoped state file.
+# The user chooses where research is kept, so a research folder is known by its shape.
 case "$FILE_PATH" in
-  "$RESEARCH_ROOT"/learn-*) ;;
   /tmp/learn-workflow-state-*.json) ;;
+  */README.md | */research-summary.md)
+    FOLDER=${FILE_PATH%/*}
+    [[ "${FOLDER##*/}" == learn-* && -d "$FOLDER/sources" && -f "$FOLDER/digests.json" ]] || exit 0
+    ;;
   *) exit 0 ;;
 esac
 
