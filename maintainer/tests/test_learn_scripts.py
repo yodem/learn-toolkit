@@ -364,7 +364,6 @@ class FolderChoiceTest(Run):
                 self.state("root", "--set", bad, ok=False)
                 self.assertEqual(self.everything(), before)
 
-    @unittest.skipIf(os.geteuid() == 0, "root can write anywhere")
     def test_set_refuses_a_folder_that_cannot_be_written(self):
         self.root("--set", str(self.notes))
         locked = self.home / "locked"
