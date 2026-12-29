@@ -3,6 +3,7 @@
 Exit: 0 clean, 1 breaking drift, 2 informational drift, 3 probe error.
 """
 import argparse
+import hashlib
 import json
 import pathlib
 import re
@@ -43,6 +44,23 @@ EXA_PARAMS = {
 
 class ProbeError(RuntimeError):
     pass
+
+
+def _plain(text, limit=1999):
+    """Text on one line with no control characters, shorter than the report contract's 2000."""
+    return "".join(c if c.isprintable() else " " for c in str(text))[:limit] or "no detail"
+
+
+def _finding(ident, severity, kind, check, detail, **extra):
+    """One finding. The id names the subject, never the value, so it stays the same from week to week."""
+    safe = re.sub(r"[^A-Za-z0-9._:/@-]", "-", ident)
+    if safe != ident or len(safe) > 120:  # keep two odd names from sharing an id
+        safe = safe[:111] + "-" + hashlib.sha256(ident.encode("utf-8", "replace")).hexdigest()[:8]
+    return {"id": safe, "severity": severity, "kind": kind, "check": check, "detail": _plain(detail), **extra}
+
+
+def _breaking(ident, check, detail):
+    return _finding(f"break:{ident}", "breaking", "break", check, detail)
 
 
 def http_fetch(url, headers=None, body=None):
@@ -128,45 +146,74 @@ def compare_exa_params(tools):
         properties = (tool.get("inputSchema") or {}).get("properties")
         if not properties:
             raise ProbeError(f"live Exa tool {name} has no inputSchema properties")
-        findings.extend({"severity": "breaking", "check": "exa-params",
-                         "detail": f"{name} no longer accepts option `{option}`"}
+        findings.extend(_breaking(f"exa:option:{name}:{option}", "exa-params",
+                                  f"{name} no longer accepts option `{option}`")
                         for option in EXA_PARAMS[name] if option not in properties)
     return findings
 
 
 def compare_exa(used, current, deprecated, known=None):
     known = set(known or ())
-    findings = [{"severity": "breaking", "check": "exa-tools", "detail": f"configured tool {name} is deprecated or absent upstream"}
+    findings = [_breaking(f"exa:tool:{name}", "exa-tools", f"configured tool {name} is deprecated or absent upstream")
                 for name in sorted(used) if name in deprecated or name not in current]
-    findings.extend({"severity": "info", "check": "exa-tools", "detail": f"new upstream tool {name} is not enabled"}
+    findings.extend(_finding(f"tool:exa:{name}", "info", "tool", "exa-tools", f"new upstream tool {name} is not enabled")
                     for name in sorted(current - used - deprecated - known))
     return findings
 
 
 def compare_tavily(live, snapshot_list):
-    findings = [{"severity": "breaking", "check": "tavily-tools", "detail": f"skill tool {name} is missing"}
+    findings = [_breaking(f"tavily:tool:{name}", "tavily-tools", f"skill tool {name} is missing")
                 for name in ("tavily_search", "tavily_extract") if name not in live]
-    findings.extend({"severity": "info", "check": "tavily-tools", "detail": f"new Tavily tool {name}"}
+    findings.extend(_finding(f"tool:tavily:{name}", "info", "tool", "tavily-tools", f"new Tavily tool {name}")
                     for name in sorted(set(live) - set(snapshot_list)))
     return findings
 
 
 def compare_live_exa(configured, live):
-    if set(configured) == set(live):
+    configured, live = set(configured), set(live)
+    if configured == live:
         return []
-    return [{"severity": "breaking", "check": "exa-live-tools",
-             "detail": "live Exa tools/list differs from configured tools="}]
+    # 800 characters of names each, so both lists and their hashes fit in one detail.
+    detail = "; ".join((_name_list("configured and not live", sorted(configured - live), 800),
+                        _name_list("live and not configured", sorted(live - configured), 800)))
+    return [_breaking("exa:live-list", "exa-live-tools", f"live Exa tools/list differs from configured tools=: {detail}")]
 
 
 def compare_versions(old, new):
-    return [{"severity": "info", "check": "versions", "detail": f"{name}: {old.get(name, 'unknown')} → {version}"}
-            for name, version in sorted(new.items()) if old.get(name) != version]
+    findings = []
+    for name, version in sorted(new.items()):
+        if old.get(name) == version:
+            continue
+        before, after = str(old.get(name, "unknown")), str(version)
+        short_before, short_after = _plain(before, 100), _plain(after, 100)
+        detail = f"{name}: {short_before} → {short_after}"
+        if len(before) > 100 or len(after) > 100:  # the hash keeps two changes with one shortened text apart
+            detail += f" [full {_digest([before, after])}]"
+        findings.append(_finding(f"version:{name}", "info", "version", "versions", detail,
+                                 old=short_before, new=short_after))
+    return findings
 
 
-def compare_docs(old_links, new_links):
-    added, removed = sorted(set(new_links) - set(old_links)), sorted(set(old_links) - set(new_links))
-    changes = ([f"added: {', '.join(added[:20])}"] if added else []) + ([f"removed: {', '.join(removed[:20])}"] if removed else [])
-    return [{"severity": "info", "check": "docs", "detail": detail} for detail in changes]
+def _digest(values):
+    return hashlib.sha256("\n".join(values).encode("utf-8", "replace")).hexdigest()[:12]
+
+
+def _name_list(label, names, limit=1800):
+    """The count, as many names as fit, and a hash of the full list, so a changed set always changes the text."""
+    shown = []
+    for name in names[:20]:
+        if len(", ".join(shown + [name])) > limit:
+            break
+        shown.append(name)
+    more = f" and {len(names) - len(shown)} more" if len(shown) < len(names) else ""
+    return f"{label} ({len(names)}): {', '.join(shown)}{more} [list {_digest(names)}]"
+
+
+def compare_docs(site, old_links, new_links):
+    changes = {"added": sorted(set(new_links) - set(old_links)), "removed": sorted(set(old_links) - set(new_links))}
+    return [_finding(f"docs-page:{site}:{change}", "info", "docs-page", "docs",
+                     _name_list(f"{site.capitalize()} docs pages {change}", pages))
+            for change, pages in changes.items() if pages]
 
 
 def _json_path(value, path):
@@ -200,7 +247,7 @@ def run(fetch=http_fetch, offline=False):
         snapshot = load_snapshot()
         lint = subprocess.run(["bash", str(ROOT / "scripts/lint-skill.sh")], capture_output=True, text=True)
         if lint.returncode:
-            findings.append({"severity": "breaking", "check": "static-lint", "detail": "lint-skill.sh failed"})
+            findings.append(_breaking("lint", "static-lint", "lint-skill.sh failed"))
         if offline:
             return {"status": "breaking" if findings else "clean", "findings": findings, "snapshot": snapshot}
         registry_status, registry_text, _ = fetch(EXA_REGISTRY)
@@ -231,14 +278,16 @@ def run(fetch=http_fetch, offline=False):
             status, body, _ = fetch(url)
             if status != 200: raise ProbeError(f"{name} docs index returned HTTP {status}")
             doc_links[name] = _get_links(body)
-            findings.extend(compare_docs(snapshot.get("doc_links", {}).get(name, []), doc_links[name]))
+            findings.extend(compare_docs(name, snapshot.get("doc_links", {}).get(name, []), doc_links[name]))
         current_snapshot = {"versions": versions, "exa_known_tools": sorted(current),
                             "tavily_tools": tavily_live, "doc_links": doc_links}
+        findings = list({f["id"]: f for f in findings}.values())  # a tool listed twice is one finding
         report = {"status": "clean", "findings": findings, "snapshot": current_snapshot}
         report["status"] = "breaking" if any(f["severity"] == "breaking" for f in findings) else ("info" if findings else "clean")
         return report
     except Exception as exc:
-        return {"status": "error", "findings": [{"severity": "error", "check": "probe", "detail": str(exc)}], "snapshot": snapshot}
+        # The contract has no error severity or kind: status says error, the finding carries the reason.
+        return {"status": "error", "findings": [_breaking("probe", "probe", exc)], "snapshot": snapshot}
 
 
 def exit_code(report):

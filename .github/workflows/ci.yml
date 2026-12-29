@@ -159,3 +159,43 @@ jobs:
             --head-list "$RUNNER_TEMP/head-list/head-list.jsonl" --head-sha "$PR_HEAD_SHA" \
             --pr-body-file "$RUNNER_TEMP/pr-body.txt" --labels-file "$RUNNER_TEMP/labels.json" \
             --label-events-file "$RUNNER_TEMP/events.json"
+
+  # The one check to require on main. It must stay the last job and need every other job.
+  gate:
+    name: gate
+    needs: [ci, test-integrity-label, test-integrity-list, test-integrity]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: fail unless every needed job passed or was meant to be skipped
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          CI_RESULT: ${{ needs.ci.result }}
+          LABEL_RESULT: ${{ needs.test-integrity-label.result }}
+          LIST_RESULT: ${{ needs.test-integrity-list.result }}
+          JUDGE_RESULT: ${{ needs.test-integrity.result }}
+        run: |
+          set -eu
+          failed=0
+          check() {  # job, result, whether skipped is expected on this event
+            echo "$1: $2"
+            [ "$2" = success ] && return 0
+            [ "$2" = skipped ] && [ "$3" = yes ] && return 0
+            echo "gate: $1 is $2" >&2
+            failed=1
+          }
+          pushed=no
+          label_skip=no
+          case "$EVENT_NAME:$ACTION" in
+            push:*) pushed=yes; label_skip=yes ;;
+            # Must match the actions where the test-integrity-label job's own `if` skips it.
+            pull_request:opened|pull_request:labeled|pull_request:unlabeled) label_skip=yes ;;
+          esac
+          check ci "$CI_RESULT" no
+          check test-integrity-label "$LABEL_RESULT" "$label_skip"
+          check test-integrity-list "$LIST_RESULT" "$pushed"
+          check test-integrity "$JUDGE_RESULT" "$pushed"
+          exit "$failed"

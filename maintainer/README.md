@@ -69,5 +69,5 @@ Exit codes: `0` the script ran (lane failures are data), `2` usage error or unre
 
 Tests: `python3 -m pytest maintainer/tests/test_check_lanes.py`.
 
-The weekly job that runs this checker and opens a draft PR on drift lives only on the
-maintainer's machine; it is deliberately not in this repository.
+The weekly job is not in this repository: the factory's drift pipeline runs this checker, with
+the commands in `.drive/drift.json`, and opens a PR on drift.
