@@ -6,7 +6,7 @@ concept, or a Jewish text with domain-aware research routing across Tavily, Exa,
 keyless Firecrawl, Sefaria, and Trove (formerly CandleKeep), and an optional NotebookLM learning package.
 
 ```
-/learn-toolkit:learn <subject> [--domain tech|philosophy|judaism] [--language <code>] [--no-notebook] [--deep[=low|medium|high|xhigh]] [--gemini[=N]]
+/learn-toolkit:learn <subject> [--domain tech|philosophy|judaism] [--language <code>] [--no-notebook] [--deep[=low|medium|high|xhigh]] [--gemini[=N]] [--out <folder>]
 ```
 
 Full documentation — domains, backends, setup, flags, examples, output layout, and API
@@ -66,7 +66,7 @@ learn-toolkit/                                  # Repository root — marketplac
 ├── maintainer/                                 # Backend drift checker + tests (not shipped)
 ├── infra/web-research/                         # Optional self-hosted web-research server
 ├── docs/superpowers/                           # Design specs and plans
-└── plugins/learn-toolkit/                      # The installable plugin (v2.6.2)
+└── plugins/learn-toolkit/                      # The installable plugin (v2.7.0)
     ├── .claude-plugin/plugin.json               # Plugin manifest
     ├── .mcp.json                                # MCP servers (tavily, exa, exa-agent, firecrawl, web-research); keys from userConfig
     ├── hooks/                                   # Output/artifact validation hooks

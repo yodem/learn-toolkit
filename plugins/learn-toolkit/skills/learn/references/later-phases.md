@@ -32,7 +32,7 @@ Loaded by SKILL.md after the fan-out. `$STATE` and `$OUT` mean the same as there
 Always runs. `init` made the folder:
 
 ```
-$HOME/dev/learn-research/learn-<topic-slug>/
+$OUT/
   README.md              — contents, date, domain, lanes that ran or failed
   digests.json           — every digest of Phases 1 and 1b
   research-summary.md    — the synthesis

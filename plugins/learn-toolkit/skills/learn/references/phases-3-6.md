@@ -89,7 +89,7 @@ outermost wrapper element instead of on `<html>`.
 
 **Write, then publish:**
 
-1. Write the page to `$HOME/dev/learn-research/learn-$TOPIC_SLUG/learning-page.html` —
+1. Write the page to `$OUT/learning-page.html` —
    the durable copy, kept whatever happens next.
 2. If `HAS_ARTIFACT`: publish it with `Artifact` (`file_path` set to that file, an
    `icon` such as `book`, a one-sentence `description`). If the publish is refused

@@ -66,7 +66,7 @@ or use `find` for "Creating your report". Past 60 minutes, record the run with s
 ## 6. Read and save the report
 
 1. Open the report panel and call `get_page_text` on the tab.
-2. Save it to `~/dev/learn-research/learn-<topic-slug>/gemini-reports/NN-<slug>.md`
+2. Save it to `$OUT/gemini-reports/NN-<slug>.md`
    (NN is 01 to 03), with the chat URL at the top.
 3. Use `Bash(mkdir *)` and `Write` for the folder and file.
 

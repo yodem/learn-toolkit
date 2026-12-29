@@ -154,6 +154,9 @@ Default language follows the resolved domain (`tech` → `en`; `philosophy`/`jud
 /learn-toolkit:learn Rust ownership and borrowing --language en
 ```
 
+The first run asks once where to keep research (suggested: `~/Documents/learn-research`) and
+remembers it; `--out <folder>` sets or changes it without a question.
+
 Skip the NotebookLM package for a given run:
 
 ```

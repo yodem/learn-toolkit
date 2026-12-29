@@ -119,11 +119,11 @@ Tell the user:
 
 ---
 
-Plugin **learn-toolkit** (v2.6.2) installed. Here's what you have:
+Plugin **learn-toolkit** (v2.7.0) installed. Here's what you have:
 
 | Skill | Command | Ready? |
 |-------|---------|--------|
-| Deep Learning | `/learn-toolkit:learn <subject> [--domain tech\|philosophy\|judaism] [--language <code>] [--no-notebook] [--deep[=low\|medium\|high\|xhigh]] [--gemini[=N]]` | After plugin configuration (optional) |
+| Deep Learning | `/learn-toolkit:learn <subject> [--domain tech\|philosophy\|judaism] [--language <code>] [--no-notebook] [--deep[=low\|medium\|high\|xhigh]] [--gemini[=N]] [--out <folder>]` | After plugin configuration (optional) |
 | Trove (optional) | Library scan + field-research offer, no flags needed | If `trove` CLI installed |
 | NotebookLM (optional) | Notebook + artifact package, or skip with `--no-notebook` | If `notebooklm-mcp` configured |
 | Gemini Deep Research (optional, opt-in) | `--gemini` or `--gemini=N` (N up to 3); implies `--deep` | Needs Claude in Chrome signed in to Gemini; see the account risk in `CLAUDE.md` |
@@ -138,6 +138,9 @@ Plugin **learn-toolkit** (v2.6.2) installed. Here's what you have:
 **Domain routing:** the subject is matched against `tech`, `philosophy`, and `judaism`
 automatically; override with `--domain` if the inference is wrong. Language defaults to
 `en` for `tech` and `he` for `philosophy`/`judaism`; override with `--language <code>`.
+
+**Research folder:** the first run asks once where to keep research (suggested:
+`~/Documents/learn-research`) and remembers it; `--out <folder>` sets or changes it.
 
 ---
 

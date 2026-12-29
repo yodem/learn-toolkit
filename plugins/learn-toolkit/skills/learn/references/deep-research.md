@@ -60,7 +60,7 @@ permitted, and the lane drives the user's signed-in Google account, so it is opt
 Through Claude in Chrome it opens a new tab, starts Gemini Deep Research and runs up to
 `$GEMINI_RUNS` reports strictly one at a time (concurrent runs fail). Each report can take
 up to 60 minutes; past that it is recorded as `running` with its chat URL and skipped. Each
-finished report is saved under `~/dev/learn-research/learn-<topic-slug>/gemini-reports/`,
+finished report is saved under `$OUT/gemini-reports/`,
 added to the notebook as a text source, and distilled into `deep_research` digests for
 Phase 2. With `--no-notebook` or no NotebookLM, reports stay local and still feed the
 digests. State goes in `gemini_research`. A failed step is recorded and the run continues.
