@@ -86,7 +86,7 @@ This installs Tavily's agent skills, among them:
 
 If the user wants podcast/infographic/mind-map/flashcard generation:
 - Check if they have `notebooklm-mcp` installed
-- If not: "NotebookLM is optional. `/learn-toolkit:learn` will still research your topic, and save it locally — it just won't generate a podcast, infographic, mind map, flashcards, or study guide. Add it later from https://github.com/jacob-bd/gemini-notebook-mcp-cli (`uv tool install notebooklm-mcp-cli`), or pass `--no-notebook` any time to skip it deliberately."
+- If not: "NotebookLM is optional. `/learn-toolkit:learn` will still research your topic and save it locally — it just won't generate a podcast, infographic, mind map, flashcards, or study guide. Add it later from https://github.com/jacob-bd/gemini-notebook-mcp-cli (`uv tool install notebooklm-mcp-cli`), or pass `--no-notebook` any time to skip it deliberately."
 
 When NotebookLM is absent, or when the user passes `--no-notebook`, the workflow's Phase
 3-5 (notebook creation + artifact generation) skip together as one unit. Research and local

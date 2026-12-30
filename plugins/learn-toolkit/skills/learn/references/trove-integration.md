@@ -179,6 +179,8 @@ Write to Trove only when all of these hold:
 - the conclusion was tested, by running or trying it in this session or by the user. A claim that
   research found is not a tested conclusion.
 
+Take the book's id from the Phase 1 scan by its title. If no book matches, say so and leave the entry file in `$OUT`.
+
 Add only that conclusion, not the report. Write it to a file in `$OUT` (keep the entry file there),
 append it, then verify by reading back, never by trusting the append command's own log output
 (constraint 5):
