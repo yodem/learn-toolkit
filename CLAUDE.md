@@ -86,11 +86,11 @@ This installs Tavily's agent skills, among them:
 
 If the user wants podcast/infographic/mind-map/flashcard generation:
 - Check if they have `notebooklm-mcp` installed
-- If not: "NotebookLM is optional. `/learn-toolkit:learn` will still research your topic, save it locally, and offer the Trove write — it just won't generate a podcast, infographic, mind map, flashcards, or study guide. Add it later from https://github.com/jacob-bd/gemini-notebook-mcp-cli (`uv tool install notebooklm-mcp-cli`), or pass `--no-notebook` any time to skip it deliberately."
+- If not: "NotebookLM is optional. `/learn-toolkit:learn` will still research your topic and save it locally — it just won't generate a podcast, infographic, mind map, flashcards, or study guide. Add it later from https://github.com/jacob-bd/gemini-notebook-mcp-cli (`uv tool install notebooklm-mcp-cli`), or pass `--no-notebook` any time to skip it deliberately."
 
 When NotebookLM is absent, or when the user passes `--no-notebook`, the workflow's Phase
-3-5 (notebook creation + artifact generation) skip together as one unit. Research, local
-file output, and the Trove offer are unaffected — NotebookLM is never a blocker.
+3-5 (notebook creation + artifact generation) skip together as one unit. Research and local
+file output are unaffected — NotebookLM is never a blocker.
 
 ### Step 3b: Trove (optional)
 
@@ -98,14 +98,11 @@ If the user has the Trove plugin (`trove@trove`) installed, with the `trove` CLI
 `/learn-toolkit:learn` will automatically:
 - **Scan the library** for existing documents on the topic before researching — this
   runs unconditionally on every domain, with no flag to disable it.
-- **Offer to write** a compiled field-research entry back to Trove at the end of the
-  run — this is an interactive yes/no question at Phase 7, not a flag. It appends to a
-  per-topic `Field Research — <Topic>` book; declining writes nothing.
+- **Never offer to write.** The report is saved locally. A tested conclusion goes into an existing book
+  only when you name the book; no book is ever created.
 
-Neither behavior above is flag-gated in this version — the old read/write flags from
-earlier releases are gone; the scan is now always-on and the write is always an
-interactive prompt. Trove is never required — the workflow skips both the scan and
-the offer silently if `trove` is not installed.
+The scan is not flag-gated. Trove is never required — the workflow skips the scan silently if `trove`
+is not installed.
 
 ### Step 3c: web-research (optional, self-hosted)
 
@@ -128,7 +125,7 @@ Plugin **learn-toolkit** installed. Here's what you have:
 | Command | Ready? |
 |---------|--------|
 | `/learn-toolkit:learn <subject>` | Right away — Exa search works keyless; add keys with `/plugin configure` |
-| Trove (optional) | Automatic library scan + end-of-run write offer, if `trove` CLI installed |
+| Trove (optional) | Automatic library scan, if `trove` CLI installed |
 | NotebookLM (optional) | Podcast/infographic/mind map/flashcards, if `notebooklm-mcp` installed — skip with `--no-notebook` |
 | Gemini Deep Research (optional, opt-in) | `--gemini` or `--gemini=N` (N up to 3); `--gemini` implies `--deep` (sets effort medium when `--deep` is omitted); needs Claude in Chrome signed in to Gemini. Account risk: Google Support says automating the Gemini app is not permitted, and it drives your account. Up to 60 min per report |
 | Tavily Agent Skills | `/tavily-search`, `/tavily-research`, `tvly` CLI — after Step 2b (`tvly init --agent claude-code`) |

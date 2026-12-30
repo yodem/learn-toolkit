@@ -8,17 +8,16 @@ Trove (formerly CandleKeep) provides bidirectional integration with the `/learn`
   topic and returns a digest alongside every other backend's — runs on **every domain,
   unconditionally**. There is no skip flag; the read-skipping flag from the old
   three-skill design is gone entirely.
-- **Write** (Phase 7): offer, interactively, to append the session's findings to a
-  per-topic field-research book. There is no write-enabling flag; the interactive offer
-  replaces it outright.
+- **Write** (Phase 7): none by default, the report is saved locally. A tested conclusion
+  goes into an existing book only when the user names the book.
 
 Trove is **never required** — the workflow proceeds normally if `trove` is not
 installed. Every Trove failure is non-fatal: warn and continue (see Error Recovery
 in `SKILL.md`).
 
-## Six hard-won constraints
+## Five hard-won constraints
 
-These were learned in production, each the hard way. All six bind everything below.
+These were learned in production, each the hard way. All five bind everything below.
 
 1. **Pagination splits on `#` H1 and ignores code fences.** Trove's pager only
    recognizes `#` headings at the top level to cut pages — it does not track whether a
@@ -32,17 +31,12 @@ These were learned in production, each the hard way. All six bind everything bel
 3. **A book is capped at 1,000,000 bytes.** Overflow returns HTTP 413. Keep entries and
    compiled content under this ceiling; split oversized content across multiple items
    rather than one write that exceeds it.
-4. **Appends use `trove items append <book-id>`, not `trove ms <id>`.** `trove ms` is a different,
-   unrelated command surface — using it against a book id does not append content.
+4. **Only the `trove:book-writer` agent writes to a book.** Never write from this session or another agent.
 5. **Verify a write with `trove items read <id>:<n>`, never by reading the command's log
    output.** A `BadRecordMac` TLS error can hit the response stream while the write
    itself succeeded server-side — the log will show a failure that isn't real, and a
    silent success in the log doesn't prove the bytes landed either. The only valid
    verification is reading the item back.
-6. **`trove items enrich --add-prompt` (a JSON object, not plain text: `{"prompt":"…","context":"…","multiBook":false}`) and `--sample-question` must be set at creation.**
-   If a book is created without them and enriched later as an afterthought, it may not
-   become agent-queryable. Always run `trove items enrich` immediately after `trove items
-   create`, before any append.
 
 ## CLI Detection (Phase 0)
 
@@ -173,88 +167,44 @@ Each source file contains:
 The `topic-slug` is the topic lowercased, spaces replaced with hyphens, special chars
 removed. Example: `"Kafka Event Streaming"` → `kafka-event-streaming`.
 
-## Field Research Offer (Phase 7)
+## Adding to a Book (Phase 7)
 
-**Condition:** `HAS_TROVE = true`. At the end of the run, offer — interactively —
-to append this session's findings to a per-topic field-research book. This replaces the
-old write-enabling flag entirely; there is no flag to check, only a question to ask the
-user.
+The report stays in the research folder; that is where it is kept. Do not offer to file it in Trove,
+do not ask about it, and never create a book.
 
-**Existence check must be format-tolerant.** Titles follow no fixed convention. Match case-insensitively on `field research` **plus** topic tokens, so an
-existing book is found whatever shape its title takes. A strict match would silently
-create duplicates.
+Write to Trove only when all of these hold:
+- `HAS_TROVE = true`;
+- the user named an existing book and asked for the conclusion to go into it;
+- the conclusion was tested, by running or trying it in this session or by the user. A claim that
+  research found is not a tested conclusion.
 
-```bash
-python3 -c "
-import json,sys,re,subprocess
-topic_tokens = [t for t in re.split(r'\W+', sys.stdin.read().lower()) if len(t) > 3]
-items = json.loads(subprocess.check_output(['trove', 'items', 'list', '--json', '--no-session']))
-items = items if isinstance(items, list) else items.get('items', [])
-for i in items:
-    t = (i.get('title') or '').lower()
-    if 'field research' in t and any(tok in t for tok in topic_tokens):
-        print(i['id'], '|', i['title'])
-" <<'LEARN_TOPIC_END'
-<TOPIC>
-LEARN_TOPIC_END
-```
-
-That search only reads. Now ask, as Phase 7 of `later-phases.md` says, and name the book found or
-say that a new one would be made. **Without a yes, write nothing: no book, no entry.** When nobody
-can answer, that is a no.
-
-After a yes, and only if no book matched, create it, enriching it **at creation**, per
-constraint 6 above:
+1. Write only that conclusion, not the report, to a file in `$OUT` and keep the file there.
+2. Start the Agent tool with `subagent_type: "trove:book-writer"`. Give it the book's title as the user named it (the
+   Phase 1 scan is filtered by topic and may not list the book), the file, and this: find the book by its title and stop
+   if none or several match; put the text where the book's contents say it belongs; change nothing else; report the book
+   id and the page.
+3. Verify by reading that page back, never by trusting the agent's report (constraint 5):
 
 ```bash
-trove items create "Field Research — <Topic>" \
-  --description "Field research on <Topic>. Started by learn-toolkit on <YYYY-MM-DD>." \
-  --no-session
-trove items enrich <id> \
-  --add-prompt '{"prompt":"Consult this book for field-research findings on <Topic>, including sources consulted and open questions.","context":"Field research filed by learn-toolkit /learn","multiBook":false}' \
-  --sample-question "What did the field research on <Topic> conclude?" \
-  --no-session
-```
-
-After the same yes, append the entry, then verify by reading back — never by trusting the append command's
-own log output (constraint 5):
-
-```bash
-trove items append <book-id> --file <path-to-entry.md> --no-session
 trove items read "<book-id>:<n>" --no-session   # the ONLY valid verification
 ```
 
-If the append or the readback fails, report it plainly and leave the local entry file
+If no book matches, the agent is not available, or the write or the readback fails, report it plainly and leave the local entry file
 in place under `Local Files` — do not silently drop the finding.
 
 ## Entry Format
 
-Author one `#` H1 per intended page (constraint 1) — Trove's pager splits on `#`
-and does not understand fences, so an entry with multiple top-level `#` headings will
-split into multiple pages unintentionally. Escape any `#` that appears inside a code
-fence (constraint 2), and keep the entry well under the 1,000,000-byte book cap
-(constraint 3).
-
-The book (`Field Research — <Topic>`) is per-topic; each append is one per-session
-entry inside it, and the book accumulates entries across many runs. Make the H1 the
-session's specific subject, not the topic or book title again, so `trove items toc
-<book-id>` lets a reader tell one page from another at a glance. Each entry is dated
-and carries subject, domain, sources consulted, key findings, and open questions:
+One entry is one `#` H1 page (constraint 1): Trove's pager splits on `#` and does not
+understand fences. Escape any `#` that appears inside a code fence (constraint 2). The H1
+names the conclusion, not the topic or the book:
 
 ```markdown
-# <Session Subject> (<YYYY-MM-DD>)
+# <Conclusion>
 
-**Subject:** <what this specific session investigated>
-**Domain:** <domain>
-**Sources consulted:** <list>
+<what holds, as a statement, and when it applies>
 
-## Key Findings
-
-<findings>
-
-## Open Questions
-
-<open questions, if any>
+**Tested:** <what was run or tried, and the result> (<YYYY-MM-DD>)
+**Source:** <list>
 ```
 
 ## Error Recovery

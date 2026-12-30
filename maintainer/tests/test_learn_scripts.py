@@ -879,11 +879,14 @@ class HookTest(unittest.TestCase):
 
 
 class TextsTest(unittest.TestCase):
-    def test_every_text_asks_before_a_book_is_made(self):
-        text = (SKILL / "references/trove-integration.md").read_text(encoding="utf-8")
-        offer = text[text.index("## Field Research Offer"):]
-        self.assertLess(offer.index("Without a yes, write nothing"), offer.index("trove items create"))
-        self.assertNotIn("If nothing matches, create the book", text)
+    def test_no_text_makes_or_offers_a_book(self):
+        texts = {p.relative_to(PLUGIN).as_posix(): p.read_text(encoding="utf-8") for p in PLUGIN.rglob("*.md")}
+        for name, text in texts.items():
+            self.assertNotRegex(text, r"trove items (create|append|put|edit|import)", name)
+            self.assertNotIn("field-research book", text.lower(), name)
+        section = texts["skills/learn/references/trove-integration.md"].split("## Adding to a Book (Phase 7)")[1]
+        self.assertIn("the user named an existing book", section)
+        self.assertIn("the conclusion was tested", section)
 
     def test_no_text_offers_a_way_past_the_state(self):
         text = (SKILL / "references/error-recovery.md").read_text(encoding="utf-8")

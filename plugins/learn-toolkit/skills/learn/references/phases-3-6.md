@@ -12,8 +12,8 @@ either is true:
 
 When skipped, emit exactly:
 
-> NotebookLM not available — skipping the notebook package. Research, local files and
-> the Trove offer are unaffected.
+> NotebookLM not available — skipping the notebook package. Research and local files
+> are unaffected.
 
 Omit the NotebookLM notebook and NotebookLM artifact tables from the final report and continue straight to
 Phase 6. **Never stop the workflow because NotebookLM is missing or skipped.**
