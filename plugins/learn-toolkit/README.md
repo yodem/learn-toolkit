@@ -3,8 +3,7 @@
 A single Claude Code skill, `/learn-toolkit:learn`, for deep-diving into a subject.
 It fans research out across Tavily, Exa, keyless Firecrawl, Sefaria, and Trove (formerly CandleKeep) with domain-aware
 routing, synthesizes the findings, saves them locally, and optionally builds a
-NotebookLM learning package (podcast, infographic, mind map, flashcards, study guide)
-and offers to file the session into a Trove field-research book.
+NotebookLM learning package (podcast, infographic, mind map, flashcards, study guide).
 
 ```
 /learn-toolkit:learn <subject> [--domain tech|philosophy|judaism] [--language <code>] [--no-notebook] [--deep[=low|medium|high|xhigh]] [--gemini[=N]] [--out <folder>]
@@ -97,9 +96,8 @@ resolved domain's file in full before dispatching any research.
    domain: one HTML page in the same basics → advanced usage → related research order,
    saved as `learning-page.html` in the research folder and published as a Claude Code
    Artifact. Without the Artifact tool the local file is kept and its path reported.
-8. **Phase 7 — Trove field-research offer (optional).** If Trove is
-   available, interactively asks whether to file today's findings into a per-topic
-   field-research book. See [Trove](#backends) below.
+8. **Phase 7 — index.** Adds the run to the research folder's index. Nothing is written to Trove
+   unless you name a book (see [Trove](#backends) below).
 
 ## Backends
 
@@ -109,8 +107,8 @@ resolved domain's file in full before dispatching any research.
 | Exa | One search backend required | `web_search_exa`, `web_fetch_exa`, and targeted `web_search_advanced_exa` | Same as above |
 | Exa Agent | Optional; key required | Opt-in `agent_run` research with `--deep` | Use Tavily research or skip deep results |
 | Sefaria | Optional, `judaism` only | Primary-text search and commentary chains — the authoritative source for that domain | The web lanes carry more weight; noted in the domain announcement |
-| Trove | Optional | Unconditional library scan via the `library` subagent (Phase 1) on every domain; interactive field-research offer (Phase 7) | Both phases skip silently — no error, no interruption |
-| NotebookLM | Optional | Podcast, infographic, mind map, flashcards, study guide | Phases 3-5 skip **as one unit** with a single notice — research, local files, and the Trove offer are unaffected |
+| Trove | Optional | Unconditional library scan via the `library` subagent (Phase 1) on every domain; a tested conclusion into an existing book you name (Phase 7) | The scan skips silently — no error, no interruption |
+| NotebookLM | Optional | Podcast, infographic, mind map, flashcards, study guide | Phases 3-5 skip **as one unit** with a single notice — research and local files are unaffected |
 | Firecrawl | Optional, free tier | `firecrawl_search`, plus `firecrawl_scrape` on its own results, favouring JS-heavy pages and public PDFs; keyless MCP, or the signed-in CLI as fallback | Rate-limited and refused on some VPNs/proxies: the lane drops out and the run continues |
 | web-research | Optional, self-hosted; runs on every run when connected | Free SearXNG search, batch search and crawl, stealth scraping, package/GitHub/changelog/API-docs lookups | Only the web-research server shows as failed; every other backend works unchanged |
 
@@ -120,8 +118,8 @@ NotebookLM is not required to get value from `/learn-toolkit:learn`. If it isn't
 configured, or you pass `--no-notebook`, phases 3, 4, and 5 skip together and the
 workflow prints exactly one notice:
 
-> NotebookLM not available — skipping the notebook package. Research, local files and
-> the Trove offer are unaffected.
+> NotebookLM not available — skipping the notebook package. Research and local files
+> are unaffected.
 
 The notebook/artifact tables are simply omitted from the final report; the workflow
 never stops because of this. The **only** hard stop in the entire workflow is having
@@ -162,12 +160,10 @@ If the `trove` CLI is on your `PATH` (install the Trove plugin, `trove@trove`),
   synthesizing — this runs unconditionally on every invocation when Trove is
   available, on every domain, and returns a digest like every other backend rather than
   a standalone report. There is no flag to disable it.
-- **Offer to file findings** (Phase 7) into a per-topic field-research book, at the end
-  of the run — this is an interactive question, not a flag. Decline it and nothing is
-  written.
+- **Add a tested conclusion** to an existing book, only when you name the book. It never offers to file
+  the report and never creates a book; the report is saved locally.
 
-There is no `--ck-write` or `--no-ck-read` flag in this version — both behaviors above
-replaced the old flag-gated design outright.
+There is no `--ck-write` or `--no-ck-read` flag in this version.
 
 ## Setup
 
@@ -292,7 +288,7 @@ hit.
 ```
 learn-toolkit/                                 # Plugin root (plugins/learn-toolkit/)
 ├── .claude-plugin/
-│   └── plugin.json                            # Plugin manifest (name, version 2.7.0)
+│   └── plugin.json                            # Plugin manifest (name, version 2.8.0)
 ├── .mcp.json                                   # MCP servers (tavily, exa, exa-agent, firecrawl, web-research); keys from userConfig
 ├── hooks/
 │   ├── hooks.json

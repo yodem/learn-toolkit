@@ -5,12 +5,12 @@
     "email": "yodem@users.noreply.github.com"
   },
   "metadata": {
-    "description": "Yotam's personal learning-workflow plugin: domain-aware deep research into an optional NotebookLM package and a Trove field-research book."
+    "description": "Yotam's personal learning-workflow plugin: domain-aware deep research with an optional NotebookLM package."
   },
   "plugins": [
     {
       "name": "learn-toolkit",
-      "version": "2.7.0",
+      "version": "2.8.0",
       "description": "One skill, /learn <subject>, with domain-aware research routing across Tavily, Exa, keyless Firecrawl, Sefaria and Trove.",
       "source": "./plugins/learn-toolkit"
     }

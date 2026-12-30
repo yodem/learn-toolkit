@@ -75,7 +75,7 @@ NotebookLM is fully optional. If the user wants podcast/infographic/flashcard
 generation:
 - Check if they have `notebooklm-mcp` installed.
 - If not: "NotebookLM is optional. `/learn-toolkit:learn` will still research your
-  topic, save it locally, and offer the Trove write — it just skips the notebook
+  topic and save it locally — it just skips the notebook
   package (phases 3-5 as one unit) with a single notice. Add NotebookLM later from
   https://github.com/jacob-bd/gemini-notebook-mcp-cli, or pass `--no-notebook` any time
   to skip it deliberately."
@@ -88,12 +88,11 @@ If the user has the Trove plugin (`trove@trove`) installed, with the `trove` CLI
   parallel research fan-out, for existing knowledge on the topic — this runs
   unconditionally on every invocation, on every domain, returning a digest alongside
   every other backend's rather than a standalone report. There is no flag to disable it.
-- **Offer, interactively, at the end of the run** (Phase 7) to file the session's
-  findings into a per-topic Trove field-research book. This is a question the
-  workflow asks, not a flag — decline it and nothing is written.
+- **Never offer to write.** The report is saved locally. A tested conclusion goes into an existing book
+  only when you name the book; no book is ever created.
 
 There is no `--ck-write` or `--no-ck-read` flag in this version. Trove is never
-required — the workflow skips both phases silently if `trove` is not installed.
+required — the workflow skips the scan silently if `trove` is not installed.
 
 ### Step 3b-2: Firecrawl (keyless, no setup)
 
@@ -119,12 +118,12 @@ Tell the user:
 
 ---
 
-Plugin **learn-toolkit** (v2.7.0) installed. Here's what you have:
+Plugin **learn-toolkit** (v2.8.0) installed. Here's what you have:
 
 | Skill | Command | Ready? |
 |-------|---------|--------|
 | Deep Learning | `/learn-toolkit:learn <subject> [--domain tech\|philosophy\|judaism] [--language <code>] [--no-notebook] [--deep[=low\|medium\|high\|xhigh]] [--gemini[=N]] [--out <folder>]` | After plugin configuration (optional) |
-| Trove (optional) | Library scan + field-research offer, no flags needed | If `trove` CLI installed |
+| Trove (optional) | Library scan, no flags needed | If `trove` CLI installed |
 | NotebookLM (optional) | Notebook + artifact package, or skip with `--no-notebook` | If `notebooklm-mcp` configured |
 | Gemini Deep Research (optional, opt-in) | `--gemini` or `--gemini=N` (N up to 3); implies `--deep` | Needs Claude in Chrome signed in to Gemini; see the account risk in `CLAUDE.md` |
 

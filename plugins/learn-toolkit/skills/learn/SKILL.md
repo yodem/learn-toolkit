@@ -1,11 +1,11 @@
 ---
 name: learn
-description: "Researches a subject across web search, Sefaria and your Trove library, then writes a sourced summary and a learning page: basics, advanced usage, related research. Use when you want to learn a subject in depth, in tech, philosophy or Judaism. Optional: a NotebookLM package, --deep research, filing in a Trove book. Not for quick facts or a single URL: use a direct web search."
+description: "Researches a subject across web search, Sefaria and your Trove library, then writes a sourced summary and a learning page: basics, advanced usage, related research. Use when you want to learn a subject in depth, in tech, philosophy or Judaism. Optional: a NotebookLM package and --deep research. Not for quick facts or a single URL: use a direct web search."
 argument-hint: "<subject> [--domain tech|philosophy|judaism] [--language <code>] [--no-notebook] [--deep[=low|medium|high|xhigh]] [--gemini[=N]] [--out <folder>]"
 allowed-tools: Agent, Write, Read, Edit, Artifact, Bash(tvly *), Bash(firecrawl *), Bash(uv tool list), Bash(uv tool upgrade tavily-cli), Bash(pipx upgrade tavily-cli), Bash(mktemp *), Bash(python3 *), Bash(trove *), Bash(ck *), Bash(echo *), Bash(mkdir *), Bash(test *), Bash(cat *), Bash(cp *)
 metadata:
   author: Yotam Fromm
-  version: 2.7.0
+  version: 2.8.0
   mcp-server: tavily, exa, exa-agent, firecrawl, web-research, notebooklm-mcp
   category: learning
   tags: [research, domains, tavily, exa, firecrawl, sefaria, trove, notebooklm]
@@ -39,7 +39,7 @@ the user chose (never `/tmp`).
 | 2.6 | links and claims | `check_links.py` has nothing left to repair |
 | 3-5 | NotebookLM, optional | every artifact `completed` or `failed` |
 | 6 | diagram and learning page | `$OUT/learning-page.html`, published or its path reported |
-| 7 | Trove offer and index row | row in `INDEX.tsv`; an append confirmed by reading it back |
+| 7 | Index row | row in `INDEX.tsv`; an append, only if the user asked for one, confirmed by reading it back |
 
 **Saving and checking are commands.** `$STATE` is the command
 `python3 "${CLAUDE_SKILL_DIR}/scripts/state.py"`; write the command out in full each time.
@@ -61,8 +61,8 @@ stop before Phase 0.5, show the setup steps for each missing backend
 fixing the above." Do not fall back to bare `WebSearch`. Every other missing tool makes the run
 smaller, never stops it.
 
-**What needs the user's yes:** anything written to Trove, a new book included; ask in Phase 7
-and write nothing without a yes. The Gemini lane runs only with `--gemini`. Logins and keys are
+**What needs the user's yes:** anything written to Trove. Never offer to file the report and never create
+a book; only a tested conclusion goes into an existing book the user names (Phase 7). The Gemini lane runs only with `--gemini`. Logins and keys are
 the user's: never run `firecrawl login`, `tvly login` or `nlm login`, and never ask for a key in chat.
 The research folder is the user's choice too: asked once (Phase 0.5), saved only from their answer
 or `--out`.
@@ -256,10 +256,9 @@ Read `references/later-phases.md` now and follow it from Phase 2 on.
 Follow `references/phases-3-6.md`. Phases 3-5 are one unit, skipped with one notice when
 `HAS_NOTEBOOKLM` is false or `--no-notebook` is set. The diagram (6a) and the learning page (6b) are always made.
 
-### Phase 7: Trove Offer, Index, Finish
+### Phase 7: Index, Finish
 
-Follow `references/later-phases.md`: the offer when `HAS_TROVE`, the index row on every run,
-then `$STATE finish`.
+Follow `references/later-phases.md`: the index row on every run, then `$STATE finish`.
 
 ## Examples and error recovery
 

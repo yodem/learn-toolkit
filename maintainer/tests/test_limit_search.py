@@ -197,11 +197,6 @@ class TroveFilterTest(unittest.TestCase):
         self.assertEqual(lines[:2], ["c | Kafka streaming in practice", "a | Kafka guide"])
         self.assertIn("2 matching of 28", lines[2])
 
-    def test_the_field_research_check_takes_any_topic(self):
-        items = [{"id": "a", "title": "Field Research — Kafka"}, {"id": "b", "title": "Kafka"}]
-        lines = self.shell("## Field Research Offer", "<TOPIC>", self.HOSTILE, items)
-        self.assertEqual(lines, ["a | Field Research — Kafka"])
-
     def test_the_plugin_has_no_bare_library_list(self):
         for path in PLUGIN.rglob("*.md"):
             for line in path.read_text().splitlines():

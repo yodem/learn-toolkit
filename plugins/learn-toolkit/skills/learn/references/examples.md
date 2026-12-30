@@ -25,7 +25,7 @@ Loaded by SKILL.md when the argument or the expected output is ambiguous.
 7. Phase 6a: ASCII diagram of how a URL maps to folders in the App Router. Phase 6b:
    learning page published as an Artifact — basics of file-based routing first, then
    layouts/caching/streaming, then the ranked sources.
-8. Phase 7: offers to file findings into a `Field Research — Next.js App Router` book.
+8. Phase 7: adds the index row and finishes; the report stays in the research folder.
 
 ### Example 2 — judaism, primary-text-first
 
@@ -45,12 +45,12 @@ Loaded by SKILL.md when the argument or the expected output is ambiguous.
 5. Phase 2.5: local files saved; `01-primary.md` holds the Sefaria text and commentary
    chain.
 6. Phase 3-5: **skipped** — single notice printed: "NotebookLM not available — skipping
-   the notebook package. Research, local files and the Trove offer are
+   the notebook package. Research and local files are
    unaffected." No notebook/artifact tables in the final report.
 7. Phase 6a: ASCII diagram of the sugya structure. Phase 6b: Hebrew RTL learning page —
    the text and its plain meaning first, then the commentators and halakhic positions,
    then scholarship.
-8. Phase 7: offers to file findings into a Trove field-research book.
+8. Phase 7: index row only; the report stays in the research folder.
 
 ### Example 3 — philosophy, degraded search
 

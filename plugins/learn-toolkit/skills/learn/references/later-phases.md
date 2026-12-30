@@ -85,19 +85,11 @@ time-outs, never a dead link, a claim that its source does not hold or a reworde
 A later change of the summary needs the check again; `$STATE finish` notices it. The learning page
 is made from the checked summary and adds no new claims.
 
-### Phase 7: Trove offer, index, finish
+### Phase 7: index, finish
 
-**Offer**, only when `HAS_TROVE`. Look for an existing book with the search in `trove-integration.md` →
-`## Field Research Offer (Phase 7)`; that only reads. Then ask:
-
-> **Would you like to file today's findings into your Trove field-research book on
-> this topic?** (existing: <title>, or: a new book would be made)
-
-Without a yes, write nothing to Trove. In a session where nobody can answer, that is a no. After a
-yes: create and enrich the book if there is none, write the dated entry by `## Entry Format` to a file in
-`$OUT`, append it with `trove items append <book-id> --file <path> --no-session`, and read it back with
-`trove items read "<book-id>:<n>" --no-session`. Only the read-back proves it, not the log of the append.
-If either fails, say so and leave the entry file where it is.
+**No offer.** The report is already saved in `$OUT`; do not ask about Trove. Only when the user named
+an existing book and asked for a tested conclusion to go into it, follow `trove-integration.md` →
+`## Adding to a Book (Phase 7)`.
 
 **Index row**, always. Add `--book <book-id>` only after a confirmed read-back; it also writes
 `trove-book-id.txt` and the state:
