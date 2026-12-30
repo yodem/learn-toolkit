@@ -882,7 +882,7 @@ class TextsTest(unittest.TestCase):
     def test_no_text_makes_or_offers_a_book(self):
         texts = {p.relative_to(PLUGIN).as_posix(): p.read_text(encoding="utf-8") for p in PLUGIN.rglob("*.md")}
         for name, text in texts.items():
-            self.assertNotIn("trove items create", text, name)
+            self.assertNotRegex(text, r"trove items (create|append|put|edit|import)", name)
             self.assertNotIn("field-research book", text.lower(), name)
         section = texts["skills/learn/references/trove-integration.md"].split("## Adding to a Book (Phase 7)")[1]
         self.assertIn("the user named an existing book", section)

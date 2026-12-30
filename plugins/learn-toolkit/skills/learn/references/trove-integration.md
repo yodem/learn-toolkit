@@ -178,18 +178,18 @@ Write to Trove only when all of these hold:
 - the conclusion was tested, by running or trying it in this session or by the user. A claim that
   research found is not a tested conclusion.
 
-Take the book's id from the Phase 1 scan by its title. If no book matches, say so and leave the entry file in `$OUT`.
-
-Add only that conclusion, not the report. Write it to a file in `$OUT` (keep the entry file there). Start the
-Agent tool with `subagent_type: "trove:book-writer"` and give it the book id, the file and the instruction to put the
-text where the book's contents say it belongs, changing nothing else. Then verify by reading back, never by trusting
-the agent's report (constraint 5):
+1. Write only that conclusion, not the report, to a file in `$OUT` and keep the file there.
+2. Start the Agent tool with `subagent_type: "trove:book-writer"`. Give it the book's title as the user named it (the
+   Phase 1 scan is filtered by topic and may not list the book), the file, and this: find the book by its title and stop
+   if none or several match; put the text where the book's contents say it belongs; change nothing else; report the book
+   id and the page.
+3. Verify by reading that page back, never by trusting the agent's report (constraint 5):
 
 ```bash
 trove items read "<book-id>:<n>" --no-session   # the ONLY valid verification
 ```
 
-If the agent is not available, or the write or the readback fails, report it plainly and leave the local entry file
+If no book matches, the agent is not available, or the write or the readback fails, report it plainly and leave the local entry file
 in place under `Local Files` — do not silently drop the finding.
 
 ## Entry Format
