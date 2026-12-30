@@ -40,5 +40,5 @@ Loaded by SKILL.md when a backend, tool or step fails.
 | `trove` not found | CLI not installed | `HAS_TROVE=false`; skip library subagent silently |
 | `trove items list` fails | Auth issue | Warn once, set `HAS_TROVE=false`, continue |
 | `trove items read` fails for one item | Bad item id | Skip that item, continue with the rest |
-| `trove items append` succeeds but the log looks like it failed (`BadRecordMac`) | TLS response-stream error, write may still have landed | Never trust the log — verify with `trove items read "<book-id>:<n>"`. Report actual state from the readback |
-| `trove items append` genuinely fails | Permission or network issue | Warn, leave the local entry file in `$OUT`, do not drop the finding |
+| A Trove write succeeds but the log looks like it failed (`BadRecordMac`) | TLS response-stream error, write may still have landed | Never trust the log — verify with `trove items read "<book-id>:<n>"`. Report actual state from the readback |
+| A Trove write genuinely fails, or the `trove:book-writer` agent is not there | Permission or network issue | Warn, leave the local entry file in `$OUT`, do not drop the finding |

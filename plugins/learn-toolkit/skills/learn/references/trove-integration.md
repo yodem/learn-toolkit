@@ -31,8 +31,7 @@ These were learned in production, each the hard way. All five bind everything be
 3. **A book is capped at 1,000,000 bytes.** Overflow returns HTTP 413. Keep entries and
    compiled content under this ceiling; split oversized content across multiple items
    rather than one write that exceeds it.
-4. **Appends use `trove items append <book-id>`, not `trove ms <id>`.** `trove ms` is a different,
-   unrelated command surface — using it against a book id does not append content.
+4. **Only the `trove:book-writer` agent writes to a book.** Never write from this session or another agent.
 5. **Verify a write with `trove items read <id>:<n>`, never by reading the command's log
    output.** A `BadRecordMac` TLS error can hit the response stream while the write
    itself succeeded server-side — the log will show a failure that isn't real, and a
@@ -181,16 +180,16 @@ Write to Trove only when all of these hold:
 
 Take the book's id from the Phase 1 scan by its title. If no book matches, say so and leave the entry file in `$OUT`.
 
-Add only that conclusion, not the report. Write it to a file in `$OUT` (keep the entry file there),
-append it, then verify by reading back, never by trusting the append command's own log output
-(constraint 5):
+Add only that conclusion, not the report. Write it to a file in `$OUT` (keep the entry file there). Start the
+Agent tool with `subagent_type: "trove:book-writer"` and give it the book id, the file and the instruction to put the
+text where the book's contents say it belongs, changing nothing else. Then verify by reading back, never by trusting
+the agent's report (constraint 5):
 
 ```bash
-trove items append <book-id> --file <path-to-entry.md> --no-session
 trove items read "<book-id>:<n>" --no-session   # the ONLY valid verification
 ```
 
-If the append or the readback fails, report it plainly and leave the local entry file
+If the agent is not available, or the write or the readback fails, report it plainly and leave the local entry file
 in place under `Local Files` — do not silently drop the finding.
 
 ## Entry Format
